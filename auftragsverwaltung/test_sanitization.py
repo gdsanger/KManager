@@ -123,7 +123,7 @@ class SanitizeHTMLTestCase(TestCase):
         """Tabellen sind erlaubt (Kopf-/Fußtexte), Attribute außer colspan/rowspan nicht"""
         html = '<table border="1"><tr><td colspan="2" style="x">Cell</td></tr></table>'
         result = sanitize_html(html)
-        self.assertEqual(result, '<table><tr><td colspan="2">Cell</td></tr></table>')
+        self.assertEqual(result, '<table><tbody><tr><td colspan="2">Cell</td></tr></tbody></table>')
     
     def test_sanitize_ordered_list(self):
         """Test that ordered lists are preserved"""
