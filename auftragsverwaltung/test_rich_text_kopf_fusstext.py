@@ -98,10 +98,55 @@ class RenderRichTextTest(TestCase):
         once = render_rich_text(content)
         self.assertEqual(render_rich_text(once), once)
 
+    def test_pasted_html_table_is_rendered_quill_compatible(self):
+        content = (
+            '<p>&lt;table border="1"&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;Bank&lt;/th&gt;'
+            '&lt;th&gt;IBAN&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;</p>'
+            '<p>&lt;tbody&gt;&lt;tr&gt;&lt;td&gt;Sparkasse&lt;/td&gt;'
+            '&lt;td colspan="2" onclick="x()"&gt;DE12&lt;/td&gt;&lt;/tr&gt;'
+            '&lt;/tbody&gt;&lt;/table&gt;</p>'
+        )
+        result = render_rich_text(content)
+        self.assertEqual(
+            result,
+            '<table><tbody>'
+            '<tr><td data-row="row-1"><strong>Bank</strong></td>'
+            '<td data-row="row-1"><strong>IBAN</strong></td></tr>'
+            '<tr><td data-row="row-2">Sparkasse</td>'
+            '<td data-row="row-2" colspan="2">DE12</td></tr>'
+            '</tbody></table>',
+        )
+        self.assertEqual(render_rich_text(result), result)
+
+    def test_markdown_table_without_blank_line(self):
+        content = (
+            '<p>Bankverbindung:</p>'
+            '<p>| Bank | IBAN |</p>'
+            '<p>|---|:---:|</p>'
+            '<p>| Sparkasse | DE12 |</p>'
+            '<p><br></p><p>Danke</p>'
+        )
+        result = render_rich_text(content)
+        self.assertIn('<p>Bankverbindung:</p><table><tbody>', result)
+        self.assertIn('<td data-row="row-1"><strong>Bank</strong></td>', result)
+        self.assertIn('<td data-row="row-2">Sparkasse</td>', result)
+        self.assertNotIn('|', result)
+        self.assertEqual(render_rich_text(result), result)
+
+    def test_quill_table_output_is_stable(self):
+        """Vom Quill-Table-Modul zurückgeliefertes HTML bleibt erhalten."""
+        content = (
+            '<p>Vor</p><table><tbody><tr><td data-row="row-1">A</td>'
+            '<td data-row="row-1">B</td></tr><tr><td data-row="row-2">C</td>'
+            '<td data-row="row-2">D</td></tr></tbody></table><p>Nach</p>'
+        )
+        self.assertEqual(render_rich_text(content), content)
+
     def test_pathological_input_is_fast(self):
         """Keine quadratische Laufzeit bei vielen '<' (ReDoS-Schutz)."""
         import time
         for payload in ('<' * 40000, '<p' * 20000, '<script>' * 5000,
+                        '<tr>' * 10000, '<p>' + '|---|\n' * 8000 + '</p>',
                         '<p>' + '&lt;script&gt;' * 3000 + '</p>'):
             start = time.monotonic()
             render_rich_text(payload)
