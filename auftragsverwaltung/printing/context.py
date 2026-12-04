@@ -9,6 +9,7 @@ from decimal import Decimal
 from typing import Any, Optional
 from django.conf import settings
 from core.printing.interfaces import IContextBuilder
+from auftragsverwaltung.utils import render_rich_text
 
 
 class SalesDocumentInvoiceContextBuilder(IContextBuilder):
@@ -183,8 +184,8 @@ class SalesDocumentInvoiceContextBuilder(IContextBuilder):
             'performance_date_from': document.performance_date_from,
             'performance_date_to': document.performance_date_to,
             'paymentterm_text': document.payment_term_text or '',
-            'header_html': document.header_text or '',
-            'footer_html': document.footer_text or '',
+            'header_html': render_rich_text(document.header_text or ''),
+            'footer_html': render_rich_text(document.footer_text or ''),
             'reference_number': document.reference_number or '',
             'notes_public': document.notes_public or '',
             'document_type_name': document_type_name,

@@ -320,7 +320,8 @@ class TextTemplateViewTestCase(TestCase):
         
         # Check template was created with sanitized content
         template = TextTemplate.objects.get(key='test_sanitize')
-        self.assertEqual(template.content, '<p>Safe content</p>alert("XSS")')
+        # Script-Blöcke werden inklusive Inhalt entfernt
+        self.assertEqual(template.content, '<p>Safe content</p>')
         self.assertNotIn('<script>', template.content)
     
     def test_update_sanitizes_html_content(self):

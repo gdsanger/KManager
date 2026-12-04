@@ -28,7 +28,7 @@ from .services import (
     reserve_manual_number,
     ContractBillingService,
 )
-from .utils import sanitize_html
+from .utils import render_rich_text, sanitize_html
 from .printing import SalesDocumentInvoiceContextBuilder
 from core.models import Mandant, Adresse, Item, PaymentTerm, TaxRate, Kostenart, Unit, Projekt
 from core.services.activity_stream import ActivityStreamService
@@ -573,8 +573,8 @@ def document_create(request, doc_key):
         # Set fields from form
         document.subject = request.POST.get('subject', '')
         document.reference_number = request.POST.get('reference_number', '')
-        document.header_text = sanitize_html(request.POST.get('header_text', ''))
-        document.footer_text = sanitize_html(request.POST.get('footer_text', ''))
+        document.header_text = render_rich_text(request.POST.get('header_text', ''))
+        document.footer_text = render_rich_text(request.POST.get('footer_text', ''))
         document.notes_internal = request.POST.get('notes_internal', '')
         document.notes_public = request.POST.get('notes_public', '')
         
@@ -704,8 +704,8 @@ def document_update(request, doc_key, pk):
     # Update fields from form
     document.subject = request.POST.get('subject', '')
     document.reference_number = request.POST.get('reference_number', '')
-    document.header_text = sanitize_html(request.POST.get('header_text', ''))
-    document.footer_text = sanitize_html(request.POST.get('footer_text', ''))
+    document.header_text = render_rich_text(request.POST.get('header_text', ''))
+    document.footer_text = render_rich_text(request.POST.get('footer_text', ''))
     document.notes_internal = request.POST.get('notes_internal', '')
     document.notes_public = request.POST.get('notes_public', '')
     document.status = request.POST.get('status', 'DRAFT')
@@ -2525,7 +2525,7 @@ def texttemplate_create(request):
             key=key,
             title=title,
             type=type,
-            content=sanitize_html(request.POST.get('content', '').strip()),
+            content=render_rich_text(request.POST.get('content', '').strip()),
             is_active=is_active,
             sort_order=sort_order
         )
@@ -2560,7 +2560,7 @@ def texttemplate_update(request, pk):
             template.sort_order = 0
         
         # Sanitize HTML content
-        template.content = sanitize_html(request.POST.get('content', '').strip())
+        template.content = render_rich_text(request.POST.get('content', '').strip())
         
         template.save()
         
