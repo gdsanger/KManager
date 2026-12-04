@@ -119,11 +119,11 @@ class SanitizeHTMLTestCase(TestCase):
         result = sanitize_html(html)
         self.assertEqual(result, '<p>Text</p>')
     
-    def test_sanitize_removes_table_tags(self):
-        """Test that table tags are removed (not in allowlist)"""
-        html = '<table><tr><td>Cell</td></tr></table>'
+    def test_sanitize_keeps_table_tags(self):
+        """Tabellen sind erlaubt (Kopf-/Fußtexte), Attribute außer colspan/rowspan nicht"""
+        html = '<table border="1"><tr><td colspan="2" style="x">Cell</td></tr></table>'
         result = sanitize_html(html)
-        self.assertEqual(result, 'Cell')
+        self.assertEqual(result, '<table><tr><td colspan="2">Cell</td></tr></table>')
     
     def test_sanitize_ordered_list(self):
         """Test that ordered lists are preserved"""

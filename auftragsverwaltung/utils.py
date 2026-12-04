@@ -13,8 +13,9 @@ def sanitize_html(html_content):
     """
     Sanitize HTML content using allowlist approach for Textbausteine.
     
-    Allowed tags: p, br, strong, em, u, ul, ol, li, a, h1, h2, h3
-    Allowed attributes: a[href, target, rel]
+    Allowed tags: p, br, strong, em, u, ul, ol, li, a, h1, h2, h3,
+                  table, thead, tbody, tfoot, tr, th, td
+    Allowed attributes: a[href, target, rel], td/th[colspan, rowspan]
     
     Args:
         html_content (str): Raw HTML content to sanitize
@@ -25,12 +26,15 @@ def sanitize_html(html_content):
     # Define allowed HTML tags (MVP allowlist)
     allowed_tags = [
         'p', 'br', 'strong', 'em', 'u',
-        'ul', 'ol', 'li', 'a', 'h1', 'h2', 'h3'
+        'ul', 'ol', 'li', 'a', 'h1', 'h2', 'h3',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
     ]
     
     # Define allowed attributes for specific tags
     allowed_attributes = {
-        'a': ['href', 'target', 'rel']
+        'a': ['href', 'target', 'rel'],
+        'td': ['colspan', 'rowspan'],
+        'th': ['colspan', 'rowspan'],
     }
     
     # Sanitize the HTML content
@@ -54,7 +58,8 @@ _ANY_TAG_RE = re.compile(r'<[^<>]+>')
 
 # Ein echter HTML-Tag im (entschlüsselten) Quelltext.
 _HTML_SOURCE_RE = re.compile(
-    r'</?(?:p|br|b|strong|i|em|u|ul|ol|li|a|h[1-6]|div|span)\b[^<>]*>',
+    r'</?(?:p|br|b|strong|i|em|u|ul|ol|li|a|h[1-6]|div|span'
+    r'|table|thead|tbody|tfoot|tr|th|td)\b[^<>]*>',
     re.IGNORECASE,
 )
 
@@ -66,6 +71,7 @@ _MARKDOWN_RES = [
     re.compile(r'\[[^\]\n]+\]\([^)\s]+\)'),                   # [Link](url)
     re.compile(r'^\s*[-*+]\s+\S', re.MULTILINE),                # - Aufzählung
     re.compile(r'^\s*\d+\.\s+\S', re.MULTILINE),               # 1. Aufzählung
+    re.compile(r'^ {0,3}\|?[ :]*-{3,}[ :]*\|', re.MULTILINE),     # |---|---| Tabelle
 ]
 
 # Obergrenze für die Quelltext-Erkennung (Schutz vor teuren Regex-Läufen).
@@ -109,6 +115,52 @@ _TAG_ALIASES = [
 ]
 
 
+# Tabellen auf die Struktur bringen, die der Quill-Editor (Table-Modul) erhält:
+# nur table > tbody > tr > td. thead/tfoot entfallen, th wird zu fettem td.
+_TABLE_SECTION_RE = re.compile(r'</?(?:thead|tbody|tfoot)\b[^<>]*>', re.IGNORECASE)
+_TH_OPEN_RE = re.compile(r'<th(\s[^<>]*)?>', re.IGNORECASE)
+_TH_CLOSE_RE = re.compile(r'</th\s*>', re.IGNORECASE)
+_TABLE_OPEN_RE = re.compile(r'<table\b[^<>]*>', re.IGNORECASE)
+_TABLE_CLOSE_RE = re.compile(r'</table\s*>', re.IGNORECASE)
+_TABLE_WS_RE = re.compile(
+    r'>\s+<(?=/?(?:table|tbody|tr|td)\b)', re.IGNORECASE
+)
+
+
+def _normalize_tables(html_content):
+    """
+    Vereinfacht Tabellen so, dass Quill sie beim erneuten Laden nicht verwirft.
+
+    Quill kennt keine ``thead``/``th``; Kopfzeilen würden sonst beim nächsten
+    Speichern verloren gehen. Sie werden daher zu normalen Zeilen mit fettem
+    Inhalt.
+    """
+    if '<table' not in html_content.lower():
+        return html_content
+    result = _TABLE_SECTION_RE.sub('', html_content)
+    result = _TH_OPEN_RE.sub(lambda m: '<td%s><strong>' % (m.group(1) or ''), result)
+    result = _TH_CLOSE_RE.sub('</strong></td>', result)
+    result = _TABLE_OPEN_RE.sub('<table><tbody>', result)
+    result = _TABLE_CLOSE_RE.sub('</tbody></table>', result)
+    result = _TABLE_WS_RE.sub('><', result)
+    result = re.sub(r'</table>[ \t\r\n]+<', '</table><', result)
+    return _add_quill_row_ids(result)
+
+
+def _add_quill_row_ids(html_content):
+    """
+    Ergänzt ``data-row`` an jeder Zelle. Das Quill-Table-Modul erkennt Zeilen
+    ausschließlich darüber; ohne das Attribut fasst es alle Zellen in einer
+    Zeile zusammen. Erwartet bereits sanitiztes HTML (``<tr>`` ohne Attribute).
+    """
+    parts = html_content.split('<tr>')
+    for index in range(1, len(parts)):
+        row, sep, rest = parts[index].partition('</tr>')
+        row = re.sub(r'<td(?=[\s>])', '<td data-row="row-%d"' % index, row)
+        parts[index] = row + sep + rest
+    return '<tr>'.join(parts)
+
+
 def _quill_plain_text(html_content):
     """
     Liefert den Klartext eines Quill-Inhalts, sofern dieser nur aus
@@ -129,6 +181,29 @@ def _quill_plain_text(html_content):
     text = re.sub(r'<p\b[^<>]*>', '', text, flags=re.IGNORECASE)
     text = html.unescape(text).replace('\xa0', ' ')
     return text.strip('\n')
+
+
+_MD_TABLE_SEPARATOR_RE = re.compile(r'^ {0,3}\|?[ :]*-{3,}[ :]*\|')
+
+
+def _separate_markdown_tables(text):
+    """
+    Fügt vor Markdown-Tabellen eine Leerzeile ein, falls keine vorhanden ist.
+    Python-Markdown erkennt Tabellen sonst nicht (z. B. direkt nach einer
+    Überschriftszeile wie „Bankverbindung:“).
+    """
+    lines = text.split('\n')
+    result = []
+    for index, line in enumerate(lines):
+        is_header = (
+            '|' in line
+            and index + 1 < len(lines)
+            and _MD_TABLE_SEPARATOR_RE.match(lines[index + 1])
+        )
+        if is_header and result and result[-1].strip():
+            result.append('')
+        result.append(line)
+    return '\n'.join(result)
 
 
 def looks_like_markdown(text):
@@ -152,7 +227,7 @@ def render_rich_text(content):
 
     if len(content) > MAX_RICH_TEXT_LENGTH:
         # Ungewöhnlich lang: keine Quelltext-Erkennung, nur absichern.
-        return sanitize_html(content).strip()
+        return _normalize_tables(sanitize_html(content)).strip()
 
     plain = _quill_plain_text(content)
     if plain is None:
@@ -165,12 +240,13 @@ def render_rich_text(content):
             source = pattern.sub(replacement, source)
     elif looks_like_markdown(plain):
         source = markdown.markdown(
-            plain,
-            extensions=['nl2br', 'sane_lists'],
+            _separate_markdown_tables(plain),
+            extensions=['nl2br', 'sane_lists', 'tables'],
             output_format='html',
         )
     else:
         # Reiner Text: Quill-HTML unverändert lassen.
         source = content
 
-    return sanitize_html(_remove_dangerous_blocks(source)).strip()
+    sanitized = sanitize_html(_remove_dangerous_blocks(source))
+    return _normalize_tables(sanitized).strip()

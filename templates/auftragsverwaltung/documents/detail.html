@@ -1425,7 +1425,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const headerQuill = new Quill('#headerQuillEditor', {
         theme: 'snow',
         modules: {
-            toolbar: toolbarOptions
+            toolbar: toolbarOptions,
+            table: true  // HTML-/Markdown-Tabellen beim Laden erhalten
         },
         placeholder: 'Kopftext des Dokuments eingeben...'
     });
@@ -1434,7 +1435,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const footerQuill = new Quill('#footerQuillEditor', {
         theme: 'snow',
         modules: {
-            toolbar: toolbarOptions
+            toolbar: toolbarOptions,
+            table: true  // HTML-/Markdown-Tabellen beim Laden erhalten
         },
         placeholder: 'Fußtext des Dokuments eingeben...'
     });
