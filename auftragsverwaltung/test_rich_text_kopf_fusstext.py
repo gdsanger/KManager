@@ -98,6 +98,15 @@ class RenderRichTextTest(TestCase):
         once = render_rich_text(content)
         self.assertEqual(render_rich_text(once), once)
 
+    def test_pathological_input_is_fast(self):
+        """Keine quadratische Laufzeit bei vielen '<' (ReDoS-Schutz)."""
+        import time
+        for payload in ('<' * 40000, '<p' * 20000, '<script>' * 5000,
+                        '<p>' + '&lt;script&gt;' * 3000 + '</p>'):
+            start = time.monotonic()
+            render_rich_text(payload)
+            self.assertLess(time.monotonic() - start, 2.0)
+
     def test_looks_like_markdown(self):
         self.assertTrue(looks_like_markdown('# Titel'))
         self.assertTrue(looks_like_markdown('Das ist **wichtig**'))

@@ -49,8 +49,8 @@ def sanitize_html(html_content):
 # ---------------------------------------------------------------------------
 
 # Tags, die der Quill-Editor für reinen (unformatierten) Text erzeugt.
-_PLAIN_QUILL_TAG_RE = re.compile(r'</?(?:p|br)\b[^>]*>', re.IGNORECASE)
-_ANY_TAG_RE = re.compile(r'<[^>]+>')
+_PLAIN_QUILL_TAG_RE = re.compile(r'</?(?:p|br)\b[^<>]*>', re.IGNORECASE)
+_ANY_TAG_RE = re.compile(r'<[^<>]+>')
 
 # Ein echter HTML-Tag im (entschlüsselten) Quelltext.
 _HTML_SOURCE_RE = re.compile(
@@ -68,16 +68,44 @@ _MARKDOWN_RES = [
     re.compile(r'^\s*\d+\.\s+\S', re.MULTILINE),               # 1. Aufzählung
 ]
 
-# Script-/Style-Blöcke samt Inhalt entfernen (bleach würde den Inhalt als Text stehen lassen).
-_DANGEROUS_BLOCK_RE = re.compile(
-    r'<(script|style)\b[^>]*>.*?</\1\s*>', re.IGNORECASE | re.DOTALL
-)
+# Obergrenze für die Quelltext-Erkennung (Schutz vor teuren Regex-Läufen).
+MAX_RICH_TEXT_LENGTH = 50_000
+
+# Script-/Style-Blöcke samt Inhalt entfernen (bleach würde den Inhalt als
+# Text stehen lassen). Bewusst ohne Regex, damit die Laufzeit linear bleibt.
+_DANGEROUS_BLOCK_TAGS = ('script', 'style')
+
+
+def _remove_dangerous_blocks(text):
+    """Entfernt ``<script>…</script>`` und ``<style>…</style>`` inkl. Inhalt."""
+    lower = text.lower()
+    parts = []
+    pos = 0
+    while True:
+        # Nächsten öffnenden script/style-Tag suchen
+        candidates = [
+            (idx, tag) for tag in _DANGEROUS_BLOCK_TAGS
+            if (idx := lower.find('<' + tag, pos)) != -1
+        ]
+        if not candidates:
+            parts.append(text[pos:])
+            break
+        idx, tag = min(candidates)
+        parts.append(text[pos:idx])
+        close = lower.find('</' + tag, idx)
+        if close == -1:
+            # Nicht geschlossen: Rest verwerfen
+            break
+        close_end = lower.find('>', close)
+        pos = len(text) if close_end == -1 else close_end + 1
+    return ''.join(parts)
+
 
 # Quill-/Browser-Varianten auf die erlaubten Tags abbilden.
 _TAG_ALIASES = [
-    (re.compile(r'<(/?)b(\s[^>]*)?>', re.IGNORECASE), r'<\1strong>'),
-    (re.compile(r'<(/?)i(\s[^>]*)?>', re.IGNORECASE), r'<\1em>'),
-    (re.compile(r'<(/?)h[4-6](\s[^>]*)?>', re.IGNORECASE), r'<\1h3>'),
+    (re.compile(r'<(/?)b(\s[^<>]*)?>', re.IGNORECASE), r'<\1strong>'),
+    (re.compile(r'<(/?)i(\s[^<>]*)?>', re.IGNORECASE), r'<\1em>'),
+    (re.compile(r'<(/?)h[4-6](\s[^<>]*)?>', re.IGNORECASE), r'<\1h3>'),
 ]
 
 
@@ -94,11 +122,11 @@ def _quill_plain_text(html_content):
         # Enthält bereits echte Formatierung (fett, Listen, Links, ...).
         return None
 
-    text = re.sub(r'<p\b[^>]*>\s*<br\s*/?>\s*</p>', '\n', html_content,
+    text = re.sub(r'<p\b[^<>]*>\s*<br\s*/?>\s*</p>', '\n', html_content,
                   flags=re.IGNORECASE)  # leere Quill-Zeile
     text = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
     text = re.sub(r'</p\s*>', '\n', text, flags=re.IGNORECASE)
-    text = re.sub(r'<p\b[^>]*>', '', text, flags=re.IGNORECASE)
+    text = re.sub(r'<p\b[^<>]*>', '', text, flags=re.IGNORECASE)
     text = html.unescape(text).replace('\xa0', ' ')
     return text.strip('\n')
 
@@ -122,13 +150,17 @@ def render_rich_text(content):
     if not content or not content.strip():
         return ''
 
+    if len(content) > MAX_RICH_TEXT_LENGTH:
+        # Ungewöhnlich lang: keine Quelltext-Erkennung, nur absichern.
+        return sanitize_html(content).strip()
+
     plain = _quill_plain_text(content)
     if plain is None:
         # Bereits HTML aus dem Editor (formatiert) oder Roh-HTML ohne Quill.
         source = content
     elif _HTML_SOURCE_RE.search(plain):
         # Eingefügter HTML-Quelltext.
-        source = _DANGEROUS_BLOCK_RE.sub('', plain)
+        source = _remove_dangerous_blocks(plain)
         for pattern, replacement in _TAG_ALIASES:
             source = pattern.sub(replacement, source)
     elif looks_like_markdown(plain):
@@ -141,4 +173,4 @@ def render_rich_text(content):
         # Reiner Text: Quill-HTML unverändert lassen.
         source = content
 
-    return sanitize_html(_DANGEROUS_BLOCK_RE.sub('', source)).strip()
+    return sanitize_html(_remove_dangerous_blocks(source)).strip()
