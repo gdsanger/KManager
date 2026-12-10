@@ -37,6 +37,14 @@
                                 <i class="bi bi-speedometer2"></i> <span class="sidebar-text">Dashboard</span>
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.resolver_match.url_name|slice:':4' == 'lead' and request.resolver_match.url_name != 'lead_create' %}active{% endif %}" href="{% url 'crm:lead_list' %}">
+                                <i class="bi bi-person-lines-fill"></i> <span class="sidebar-text">Leads</span>
+                            </a>
+                            <a class="nav-link ps-4 {% if request.resolver_match.url_name == 'lead_create' %}active{% endif %}" href="{% url 'crm:lead_create' %}">
+                                <i class="bi bi-plus-lg"></i> <span class="sidebar-text">Neuer Lead</span>
+                            </a>
+                        </li>
                         {% if crm_leitung %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.resolver_match.url_name|slice:':7' == 'produkt' %}active{% endif %}" href="{% url 'crm:produkt_list' %}">

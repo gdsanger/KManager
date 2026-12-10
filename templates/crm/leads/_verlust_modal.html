@@ -1,0 +1,21 @@
+<div class="modal fade" id="verlustModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" id="verlust-form" hx-post="{% url 'crm:lead_status' lead.pk %}"
+              hx-target="#lead-kopf" hx-swap="outerHTML">
+            {% csrf_token %}
+            <input type="hidden" name="status" value="VERLOREN">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Lead als verloren markieren</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+            </div>
+            <div class="modal-body">
+                <label for="verlustgrund-modal" class="form-label">Verlustgrund *</label>
+                <textarea name="verlustgrund" id="verlustgrund-modal" class="form-control" rows="3" required></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="submit" class="btn btn-danger">Als verloren speichern</button>
+            </div>
+        </form>
+    </div>
+</div>

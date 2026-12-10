@@ -6,7 +6,10 @@ Access is granted to superusers and members of the groups
 """
 
 from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import UserPassesTestMixin
+
+from django.shortcuts import get_object_or_404
 
 from core.models import Mandant
 
@@ -50,6 +53,33 @@ def crm_mandanten_fuer(user):
     except Exception:  # RelatedObjectDoesNotExist
         return Mandant.objects.none()
     return profil.mandanten.all()
+
+
+def leads_sichtbar_fuer(user):
+    """Leads, die der Benutzer sehen darf (Superuser: alle, Leitung: eigene Mandanten, sonst eigene)."""
+    from crm.models import Lead
+    if not user.is_authenticated:
+        return Lead.objects.none()
+    if user.is_superuser:
+        return Lead.objects.all()
+    leads = Lead.objects.filter(mandant__in=crm_mandanten_fuer(user))
+    if user_is_crm_leitung(user):
+        return leads
+    return leads.filter(verantwortlicher=user)
+
+
+def get_lead_oder_404(user, pk):
+    """Sichtbaren Lead laden; nicht sichtbare Leads liefern 404."""
+    return get_object_or_404(leads_sichtbar_fuer(user), pk=pk)
+
+
+def crm_benutzer_fuer_mandant(mandant):
+    """Aktive Benutzer mit CRM-Zugriff, denen der Mandant zugewiesen ist."""
+    return get_user_model().objects.filter(
+        is_active=True,
+        groups__name__in=[CRM_GROUP, CRM_LEITUNG_GROUP],
+        crm_profil__mandanten=mandant,
+    ).distinct().order_by('username')
 
 
 def ist_reiner_crm_benutzer(user):
