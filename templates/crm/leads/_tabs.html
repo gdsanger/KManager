@@ -4,5 +4,11 @@
                 data-bs-target="#pane-uebersicht" type="button" role="tab" aria-controls="pane-uebersicht"
                 aria-selected="{% if aktiver_tab == 'uebersicht' %}true{% else %}false{% endif %}">Übersicht</button>
     </li>
-    {# Weitere Tabs (z. B. Kontaktverlauf, Dokumente) hier ergänzen. #}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if aktiver_tab == 'kontakte' %}active{% endif %}" id="tab-kontakte" data-bs-toggle="tab"
+                data-bs-target="#pane-kontakte" type="button" role="tab" aria-controls="pane-kontakte"
+                aria-selected="{% if aktiver_tab == 'kontakte' %}true{% else %}false{% endif %}"><i class="bi bi-chat-left-text"></i> Kontaktverlauf
+            <span id="kontakt-anzahl" class="badge bg-secondary">{{ kontakte|length }}</span></button>
+    </li>
+    {# Weitere Tabs (z. B. Dokumente) hier ergänzen. #}
 </ul>

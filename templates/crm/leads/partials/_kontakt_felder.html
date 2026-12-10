@@ -1,0 +1,6 @@
+<div class="row g-2">
+    <div class="col-md-3"><label class="form-label" for="{{ form.art.id_for_label }}">Art</label>{{ form.art }}{{ form.art.errors }}</div>
+    <div class="col-md-4"><label class="form-label" for="{{ form.datum.id_for_label }}">Zeitpunkt</label>{{ form.datum }}{% for e in form.datum.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="col-md-5"><label class="form-label" for="{{ form.betreff.id_for_label }}">Betreff</label>{{ form.betreff }}{% for e in form.betreff.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="col-12"><label class="form-label" for="{{ form.notiz.id_for_label }}">Notiz</label>{{ form.notiz }}{% for e in form.notiz.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+</div>
