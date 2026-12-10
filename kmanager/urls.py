@@ -36,6 +36,7 @@ urlpatterns = [
     path('auftragsverwaltung/', include('auftragsverwaltung.urls')),
     path('lieferantenwesen/', include('lieferantenwesen.urls')),
     path('finanzen/', include('finanzen.urls')),
+    path('crm/', include('crm.urls')),
     path('', include('core.urls')),
 ]
 

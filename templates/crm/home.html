@@ -1,0 +1,21 @@
+{% extends "crm/crm_base.html" %}
+
+{% block title %}CRM-Dashboard - Domus{% endblock %}
+
+{% block page_title %}CRM-Dashboard{% endblock %}
+
+{% block content %}
+{% if mandanten %}
+    <h2 class="h5">Ihre Mandanten</h2>
+    <ul class="list-group">
+        {% for mandant in mandanten %}
+            <li class="list-group-item">{{ mandant }}</li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <div class="alert alert-warning" role="alert">
+        <i class="bi bi-exclamation-triangle"></i>
+        Ihnen ist noch kein Mandant zugewiesen – bitte wenden Sie sich an die Administration.
+    </div>
+{% endif %}
+{% endblock %}
