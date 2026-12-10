@@ -176,6 +176,21 @@ python manage.py collectstatic
   laufen lassen, bevor ein PR erstellt wird.
 - Vor jedem PR mindestens: `python manage.py test --settings=test_settings`
   (oder gezielt die betroffenen Apps) + `python manage.py makemigrations --check`.
+- **CI (GitHub Actions, `.github/workflows/ci.yml`)** läuft bei jedem PR und
+  Push auf `main`: `manage.py check`, `makemigrations --check` und die Tests aller
+  Apps. Lokal identisch ausführen:
+
+  ```bash
+  python manage.py test core vermietung auftragsverwaltung finanzen lieferantenwesen \
+      --settings=test_settings \
+      --testrunner=kmanager.ci_test_runner.KnownFailuresRunner --parallel auto
+  ```
+
+  Die Apps explizit angeben: `vermietung/` hat keine `__init__.py` und wird ohne
+  Label nicht gefunden; Root-Skripte wie `test_local.py` sind keine Unit-Tests.
+- **Bekannte Fehlschläge** stehen in `.github/ci-known-failures.txt` und werden
+  in der CI übersprungen. Wer einen davon repariert, **löscht die Zeile**. Neue
+  Einträge nur in begründeten Ausnahmefällen.
 
 ---
 
