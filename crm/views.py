@@ -1,5 +1,7 @@
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.db.models import Max, Min, Q
@@ -15,12 +17,13 @@ from django.views.decorators.http import require_POST
 from django_tables2 import RequestConfig
 
 from crm.filters import LeadFilter
-from crm.forms import CrmProduktForm, KundeUebernehmenForm, LeadDokumentUploadForm, LeadForm, LeadKontaktForm, WiedervorlageForm
+from crm.forms import CrmProduktForm, DashboardFilterForm, KundeUebernehmenForm, LeadDokumentUploadForm, LeadForm, LeadKontaktForm, WiedervorlageForm
 from crm.models import LEAD_STATUS, STATUS_WAHRSCHEINLICHKEIT, CrmProdukt
 from crm.permissions import (
     crm_leitung_required, crm_mandanten_fuer, crm_required, get_lead_oder_404,
     leads_sichtbar_fuer, user_is_crm_leitung,
 )
+from crm.services.dashboard import faellige_wiedervorlagen, funnel_daten, kennzahlen
 from crm.services import (
     finde_kundendubletten, lead_als_kunde_uebernehmen, lead_mit_kunde_verknuepfen,
 )
@@ -31,9 +34,47 @@ from vermietung.models import Aktivitaet, Dokument
 
 @crm_required
 def home(request):
-    """CRM-Startseite (Platzhalter-Dashboard)."""
+    """CRM-Dashboard: Sales Funnel, Kennzahlen, fällige Wiedervorlagen."""
+    user = request.user
+    form = DashboardFilterForm(request.GET or None, user=user)
+    werte = form.gueltige_werte()
+    jahr = werte['jahr'] or timezone.localdate().year
+
+    leads = leads_sichtbar_fuer(user)
+    filter_params = {}
+    if werte['mandant']:
+        leads = leads.filter(mandant=werte['mandant'])
+        filter_params['mandant'] = werte['mandant'].pk
+    if werte['verantwortlicher']:
+        leads = leads.filter(verantwortlicher=werte['verantwortlicher'])
+        filter_params['verantwortlicher'] = werte['verantwortlicher'].pk
+
+    funnel = funnel_daten(leads)
+    funnel_summe = {
+        'anzahl': sum(z['anzahl'] for z in funnel),
+        'volumen': sum((z['volumen'] for z in funnel), Decimal('0')),
+        'gewichtet': sum((z['gewichtet'] for z in funnel), Decimal('0')),
+    }
+    lead_list_url = reverse('crm:lead_list')
+    funnel_chart = {
+        'labels': [z['label'] for z in funnel],
+        'anzahl': [z['anzahl'] for z in funnel],
+        'volumen': [str(z['volumen']) for z in funnel],
+        'gewichtet': [str(z['gewichtet']) for z in funnel],
+        'urls': [f"{lead_list_url}?{urlencode({**filter_params, 'status': z['status']})}" for z in funnel],
+    }
     return render(request, 'crm/home.html', {
-        'mandanten': crm_mandanten_fuer(request.user),
+        'mandanten': crm_mandanten_fuer(user),
+        'filter_form': form,
+        'jahr': jahr,
+        'hat_leads': leads.exists(),
+        'funnel': funnel,
+        'funnel_summe': funnel_summe,
+        'funnel_chart': funnel_chart,
+        'kennzahlen': kennzahlen(leads, jahr),
+        'wiedervorlagen': list(faellige_wiedervorlagen(user, leads)),
+        'heute': timezone.localdate(),
+        'zuletzt_bearbeitet': leads.select_related('mandant').order_by('-aktualisiert_am', '-pk')[:5],
     })
 
 
