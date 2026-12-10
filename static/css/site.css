@@ -746,3 +746,16 @@ a:hover {
     color: inherit;
     text-decoration: underline;
 }
+
+/* CRM: Dokument-Upload (Drag-and-drop-Zone) */
+.dokument-dropzone {
+    border: 2px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    padding: 1rem;
+    text-align: center;
+}
+
+.dokument-dropzone-aktiv {
+    border-color: var(--bs-primary);
+    background-color: var(--bs-tertiary-bg);
+}

@@ -1,24 +1,28 @@
 from datetime import timedelta
+from pathlib import Path
 
 from django.contrib import messages
 from django.db.models import Max, Min, Q
-from django.http import HttpResponse
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from django_tables2 import RequestConfig
 
 from crm.filters import LeadFilter
-from crm.forms import CrmProduktForm, LeadForm, LeadKontaktForm, WiedervorlageForm
+from crm.forms import CrmProduktForm, LeadDokumentUploadForm, LeadForm, LeadKontaktForm, WiedervorlageForm
 from crm.models import LEAD_STATUS, STATUS_WAHRSCHEINLICHKEIT, CrmProdukt
 from crm.permissions import (
     crm_leitung_required, crm_mandanten_fuer, crm_required, get_lead_oder_404,
     leads_sichtbar_fuer, user_is_crm_leitung,
 )
 from crm.tables import LeadTable
-from vermietung.models import Aktivitaet
+from vermietung.models import Aktivitaet, Dokument
 
 
 @crm_required
@@ -165,6 +169,7 @@ def lead_detail(request, pk):
         'darf_loeschen': _darf_loeschen(request.user, lead),
         **_kontakt_context(request.user, lead),
         **_wiedervorlage_context(lead),
+        **_dokument_context(request.user, lead),
     })
 
 
@@ -402,3 +407,147 @@ def wiedervorlage_list(request):
         'ist_leitung': ist_leitung,
         'alle_benutzer': alle_benutzer,
     })
+
+
+# ---------------------------------------------------------------------------
+# Dokumente (vermietung.Dokument mit Lead-Bezug)
+# ---------------------------------------------------------------------------
+
+VORSCHAU_MIME_TYPES = ('application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp')
+
+
+def _darf_dokument_loeschen(user, lead, dokument):
+    return (
+        user_is_crm_leitung(user)
+        or lead.verantwortlicher_id == user.id
+        or (dokument.uploaded_by_id is not None and dokument.uploaded_by_id == user.id)
+    )
+
+
+def _dokument_context(user, lead, form=None, oob=False):
+    dokumente = list(lead.dokumente.select_related('uploaded_by').order_by('-uploaded_at', '-pk'))
+    for d in dokumente:
+        d.darf_loeschen = _darf_dokument_loeschen(user, lead, d)
+        d.vorschau_moeglich = d.mime_type in VORSCHAU_MIME_TYPES
+    return {
+        'lead': lead,
+        'dokumente': dokumente,
+        'dokument_form': form or LeadDokumentUploadForm(),
+        'dokument_oob': oob,
+    }
+
+
+def _render_dokumente(request, lead, **kwargs):
+    return render(
+        request, 'crm/leads/partials/_dokumente.html',
+        _dokument_context(request.user, lead, oob=True, **kwargs),
+    )
+
+
+def _eindeutiger_dateiname(lead_pk, name):
+    """Liefert einen Dateinamen, der unter dem Zielpfad noch nicht existiert (name_1.pdf, ...)."""
+    root = Path(settings.VERMIETUNG_DOCUMENTS_ROOT)
+
+    def frei(kandidat):
+        pfad = Dokument.generate_storage_path('lead', lead_pk, kandidat)
+        return not (root / pfad).exists() and not Dokument.objects.filter(storage_path=pfad).exists()
+
+    if frei(name):
+        return name
+    stamm, endung = Path(name).stem, Path(name).suffix
+    zaehler = 1
+    while not frei(f'{stamm}_{zaehler}{endung}'):
+        zaehler += 1
+    return f'{stamm}_{zaehler}{endung}'
+
+
+def _fehlertext(exc):
+    return ' '.join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+
+
+@crm_required
+@require_POST
+def lead_dokument_upload(request, pk):
+    lead = get_lead_oder_404(request.user, pk)
+    form = LeadDokumentUploadForm(request.POST, request.FILES)
+    # Dateien nicht über das Formular validieren, damit eine Datei den Rest nicht blockiert:
+    # Das Formular prüft Pflichtfeld und Anzahl, Typ/Größe prüft Dokument je Datei.
+    if not form.is_valid():
+        for fehler in form.errors.values():
+            for text in fehler:
+                messages.error(request, text)
+        return _render_or_redirect(request, lead)
+
+    anzahl = 0
+    for datei in form.cleaned_data['dateien']:
+        original = datei.name
+        try:
+            datei.name = _eindeutiger_dateiname(lead.pk, original)
+            storage_path, mime_type = Dokument.save_uploaded_file(datei, 'lead', lead.pk)
+            try:
+                Dokument.objects.create(
+                    lead=lead,
+                    original_filename=original,
+                    storage_path=storage_path,
+                    file_size=datei.size,
+                    mime_type=mime_type,
+                    uploaded_by=request.user,
+                    beschreibung=form.cleaned_data['beschreibung'],
+                )
+            except Exception:
+                (Path(settings.VERMIETUNG_DOCUMENTS_ROOT) / storage_path).unlink(missing_ok=True)
+                raise
+            anzahl += 1
+        except (ValidationError, OSError) as exc:
+            messages.error(request, f'„{original}“ wurde nicht hochgeladen: {_fehlertext(exc)}')
+
+    if anzahl:
+        lead.save(update_fields=['aktualisiert_am'])
+        messages.success(
+            request, '1 Dokument hochgeladen' if anzahl == 1 else f'{anzahl} Dokumente hochgeladen',
+        )
+    return _render_or_redirect(request, lead)
+
+
+def _render_or_redirect(request, lead):
+    if request.headers.get('HX-Request'):
+        return _render_dokumente(request, lead)
+    return redirect(f"{reverse('crm:lead_detail', args=[lead.pk])}#dokumente")
+
+
+@crm_required
+@require_POST
+def lead_dokument_delete(request, pk, dokument_pk):
+    lead = get_lead_oder_404(request.user, pk)
+    dokument = get_object_or_404(lead.dokumente, pk=dokument_pk)
+    if not _darf_dokument_loeschen(request.user, lead, dokument):
+        raise PermissionDenied
+    dokument.delete()
+    messages.success(request, 'Dokument gelöscht.')
+    return _render_or_redirect(request, lead)
+
+
+def _dokument_antwort(request, pk, dokument_pk, inline):
+    lead = get_lead_oder_404(request.user, pk)
+    dokument = get_object_or_404(lead.dokumente, pk=dokument_pk)
+    if inline and dokument.mime_type not in VORSCHAU_MIME_TYPES:
+        raise Http404('Für diesen Dateityp gibt es keine Vorschau.')
+    pfad = dokument.get_absolute_path()
+    if not pfad.exists():
+        raise Http404('Datei wurde nicht gefunden im Filesystem.')
+    return FileResponse(
+        pfad.open('rb'),
+        content_type=dokument.mime_type,
+        as_attachment=not inline,
+        filename=dokument.original_filename,
+    )
+
+
+@crm_required
+def lead_dokument_download(request, pk, dokument_pk):
+    return _dokument_antwort(request, pk, dokument_pk, inline=False)
+
+
+@crm_required
+def lead_dokument_vorschau(request, pk, dokument_pk):
+    return _dokument_antwort(request, pk, dokument_pk, inline=True)

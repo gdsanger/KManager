@@ -551,6 +551,12 @@ def download_dokument(request, dokument_id):
     """
     # Get document from database
     dokument = get_object_or_404(Dokument, pk=dokument_id)
+
+    # CRM-Dokumente nur ausliefern, wenn der Lead für den Benutzer sichtbar ist
+    if dokument.lead_id:
+        from crm.permissions import leads_sichtbar_fuer
+        if not leads_sichtbar_fuer(request.user).filter(pk=dokument.lead_id).exists():
+            raise Http404("Dokument nicht gefunden.")
     
     # Get absolute file path
     file_path = dokument.get_absolute_path()

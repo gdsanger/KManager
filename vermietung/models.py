@@ -1527,6 +1527,16 @@ class Dokument(models.Model):
         related_name='dokumente',
         verbose_name="Verkaufsbeleg"
     )
+
+    # FK to CRM leads (Interessenten)
+    lead = models.ForeignKey(
+        'crm.Lead',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='dokumente',
+        verbose_name='Lead'
+    )
     
     class Meta:
         verbose_name = "Dokument"
@@ -1553,6 +1563,7 @@ class Dokument(models.Model):
             self.eingangsrechnung_id,
             self.invoice_in_id,
             self.salesdocument_id,
+            self.lead_id,
         ]
         set_entities = [e for e in target_entities if e is not None]
 
@@ -1560,14 +1571,14 @@ class Dokument(models.Model):
             raise ValidationError(
                 'Das Dokument muss genau einem Zielobjekt zugeordnet werden '
                 '(Vertrag, Mietobjekt, Adresse, Übergabeprotokoll, '
-                'Eingangsrechnung oder Verkaufsbeleg).'
+                'Eingangsrechnung, Verkaufsbeleg oder Lead).'
             )
 
         if len(set_entities) > 1:
             raise ValidationError(
                 'Das Dokument kann nur einem einzigen Zielobjekt zugeordnet werden '
                 '(Vertrag, Mietobjekt, Adresse, Übergabeprotokoll, '
-                'Eingangsrechnung oder Verkaufsbeleg).'
+                'Eingangsrechnung, Verkaufsbeleg oder Lead).'
             )
     
     def save(self, *args, **kwargs):
@@ -1591,6 +1602,8 @@ class Dokument(models.Model):
             return 'invoice_in'
         elif self.salesdocument_id:
             return 'salesdocument'
+        elif self.lead_id:
+            return 'lead'
         return None
 
     def get_entity_id(self):
@@ -1609,6 +1622,8 @@ class Dokument(models.Model):
             return self.invoice_in_id
         elif self.salesdocument_id:
             return self.salesdocument_id
+        elif self.lead_id:
+            return self.lead_id
         return None
 
     def get_entity_display(self):
@@ -1627,6 +1642,8 @@ class Dokument(models.Model):
             return f"Eingangsrechnung: {self.invoice_in}"
         elif self.salesdocument:
             return f"Verkaufsbeleg: {self.salesdocument.number}"
+        elif self.lead_id:
+            return f"Lead: {self.lead}"
         return "Unbekannt"
     
     def get_absolute_path(self):
