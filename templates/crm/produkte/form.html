@@ -1,0 +1,31 @@
+{% extends "crm/crm_base.html" %}
+
+{% block title %}{% if produkt %}Produkt bearbeiten{% else %}Produkt anlegen{% endif %} - CRM - Domus{% endblock %}
+
+{% block page_title %}{% if produkt %}Produkt bearbeiten{% else %}Produkt anlegen{% endif %}{% endblock %}
+
+{% block content %}
+<form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for field in form %}
+        {% if field.name == 'aktiv' %}
+            <div class="form-check mb-3">
+                {{ field }}
+                <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+        {% else %}
+            <div class="mb-3">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+            </div>
+        {% endif %}
+    {% endfor %}
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Speichern</button>
+    <a href="{% url 'crm:produkt_list' %}" class="btn btn-secondary">Abbrechen</a>
+</form>
+{% endblock %}

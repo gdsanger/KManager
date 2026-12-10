@@ -1,0 +1,83 @@
+{% extends "crm/crm_base.html" %}
+
+{% block title %}Produkte - CRM - Domus{% endblock %}
+
+{% block page_title %}Produkte/Dienstleistungen{% endblock %}
+
+{% block content %}
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-3">
+        <label for="q" class="form-label">Suche</label>
+        <input type="text" class="form-control" id="q" name="q" value="{{ suche }}" placeholder="Name">
+    </div>
+    <div class="col-md-3">
+        <label for="mandant" class="form-label">Mandant</label>
+        <select class="form-select" id="mandant" name="mandant">
+            <option value="">Alle</option>
+            {% for m in mandanten %}
+                <option value="{{ m.pk }}" {% if mandant_id == m.pk|stringformat:"s" %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="nur_aktive" name="nur_aktive" value="1" {% if nur_aktive %}checked{% endif %}>
+            <label class="form-check-label" for="nur_aktive">Nur aktive</label>
+        </div>
+    </div>
+    <div class="col-md-3 text-md-end">
+        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filtern</button>
+        <a href="{% url 'crm:produkt_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Neu</a>
+    </div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Mandant</th>
+                <th class="text-end">Richtpreis (netto)</th>
+                <th>Status</th>
+                <th class="text-end">Aktionen</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for p in produkte %}
+            <tr>
+                <td>{{ p.name }}</td>
+                <td>{{ p.mandant }}</td>
+                <td class="text-end">{% if p.richtpreis is not None %}{{ p.richtpreis|floatformat:2 }} €{% else %}–{% endif %}</td>
+                <td>{% if p.aktiv %}<span class="badge bg-success">aktiv</span>{% else %}<span class="badge bg-secondary">inaktiv</span>{% endif %}</td>
+                <td class="text-end">
+                    <a href="{% url 'crm:produkt_edit' p.pk %}" class="btn btn-sm btn-outline-secondary" title="Bearbeiten"><i class="bi bi-pencil"></i></a>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#loeschen-{{ p.pk }}" title="Löschen"><i class="bi bi-trash"></i></button>
+
+                    <div class="modal fade text-start" id="loeschen-{{ p.pk }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <form method="post" action="{% url 'crm:produkt_delete' p.pk %}" class="modal-content">
+                                {% csrf_token %}
+                                <div class="modal-header">
+                                    <h2 class="modal-title h5">Produkt löschen?</h2>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p>Soll „{{ p.name }}“ endgültig gelöscht werden?</p>
+                                    <p class="text-muted mb-0">Hinweis: Produkte sollten besser deaktiviert statt gelöscht werden.</p>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                                    <button type="submit" class="btn btn-danger">Löschen</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="text-center text-muted">Keine Produkte gefunden.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
