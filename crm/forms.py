@@ -318,3 +318,17 @@ class LeadDokumentUploadForm(forms.Form):
 
     def clean_beschreibung(self):
         return bleach.clean(self.cleaned_data.get('beschreibung', ''), tags=[], strip=True)
+
+
+class KundeUebernehmenForm(forms.Form):
+    """Anschrift für die Kundenübernahme; alle Felder sind bei Adresse Pflicht."""
+
+    strasse = forms.CharField(max_length=200, label='Straße')
+    plz = forms.CharField(max_length=10, label='PLZ')
+    ort = forms.CharField(max_length=100, label='Ort')
+    land = forms.CharField(max_length=100, label='Land')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'

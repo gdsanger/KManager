@@ -77,6 +77,12 @@
 
 {% include "crm/leads/_verlust_modal.html" %}
 
+<div class="modal fade" id="kunde-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" id="kunde-modal-content"></div>
+    </div>
+</div>
+
 {% if darf_loeschen %}
 <div class="modal fade" id="loeschenModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
