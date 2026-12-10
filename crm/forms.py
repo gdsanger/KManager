@@ -332,3 +332,47 @@ class KundeUebernehmenForm(forms.Form):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs['class'] = 'form-control'
+
+
+class DashboardFilterForm(forms.Form):
+    """GET-Filter des CRM-Dashboards (Mandant, Verantwortlicher, Jahr)."""
+
+    mandant = forms.ModelChoiceField(
+        queryset=None, required=False, empty_label='Alle Mandanten', label='Mandant',
+    )
+    verantwortlicher = forms.ModelChoiceField(
+        queryset=None, required=False, empty_label='Alle', label='Verantwortlicher',
+    )
+    jahr = forms.IntegerField(required=False, min_value=2000, max_value=2100, label='Jahr')
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        mandanten = crm_mandanten_fuer(user)
+        self.fields['mandant'].queryset = mandanten
+        self.mandant_sichtbar = mandanten.count() > 1
+        self.ist_leitung = user_is_crm_leitung(user)
+        if self.ist_leitung:
+            self.fields['verantwortlicher'].queryset = get_user_model().objects.filter(
+                is_active=True,
+                groups__name__in=['CRM', 'CRM-Leitung'],
+                crm_profil__mandanten__in=mandanten,
+            ).distinct().order_by('username')
+        else:
+            del self.fields['verantwortlicher']
+        if not self.mandant_sichtbar:
+            del self.fields['mandant']
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                'class', 'form-select' if isinstance(field.widget, forms.Select) else 'form-control',
+            )
+
+    def gueltige_werte(self):
+        """Gültige Filterwerte; ungültige/fremde Werte werden ignoriert."""
+        werte = {'mandant': None, 'verantwortlicher': None, 'jahr': None}
+        if self.is_bound:
+            self.is_valid()
+            for name in werte:
+                if name in self.fields:
+                    werte[name] = self.cleaned_data.get(name)
+        return werte

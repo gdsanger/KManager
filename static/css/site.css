@@ -759,3 +759,19 @@ a:hover {
     border-color: var(--bs-primary);
     background-color: var(--bs-tertiary-bg);
 }
+
+/* CRM-Dashboard */
+.crm-funnel-chart {
+    position: relative;
+    height: 320px;
+}
+
+.crm-kennzahl-wert {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.crm-wiedervorlage-ueberfaellig {
+    color: var(--bs-danger);
+    font-weight: 600;
+}
