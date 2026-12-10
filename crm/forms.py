@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from crm.models import STATUS_WAHRSCHEINLICHKEIT, CrmProdukt, Lead
+from crm.models import STATUS_WAHRSCHEINLICHKEIT, CrmProdukt, Lead, LeadKontakt
 from crm.permissions import (
     crm_benutzer_fuer_mandant, crm_mandanten_fuer, user_is_crm_leitung,
 )
@@ -174,3 +174,29 @@ class LeadForm(forms.ModelForm):
             lead.save()
             self.save_m2m()
         return lead
+
+
+class LeadKontaktForm(forms.ModelForm):
+    """Formular für Einträge im Kontaktverlauf (reiner Text)."""
+
+    datum = forms.DateTimeField(
+        label='Zeitpunkt',
+        widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+        input_formats=['%Y-%m-%dT%H:%M', '%Y-%m-%dT%H:%M:%S', '%d.%m.%Y %H:%M'],
+    )
+
+    class Meta:
+        model = LeadKontakt
+        fields = ['art', 'datum', 'betreff', 'notiz']
+        widgets = {'notiz': forms.Textarea(attrs={'rows': 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for feld in self.fields.values():
+            feld.widget.attrs.setdefault(
+                'class', 'form-select' if isinstance(feld.widget, forms.Select) else 'form-control',
+            )
+        if not self.is_bound:
+            from django.utils import timezone
+            wert = self.instance.datum if self.instance.pk else timezone.now()
+            self.initial['datum'] = timezone.localtime(wert).strftime('%Y-%m-%dT%H:%M')

@@ -222,3 +222,48 @@ class Lead(models.Model):
         else:
             self.abgeschlossen_am = None
         super().save(*args, **kwargs)
+
+
+KONTAKT_ARTEN = [
+    ('ANRUF', 'Anruf'), ('EMAIL', 'E-Mail'), ('TERMIN', 'Termin/Besuch'),
+    ('NOTIZ', 'Notiz'), ('SONSTIGES', 'Sonstiges'),
+]
+
+KONTAKT_ART_ICONS = {
+    'ANRUF': 'bi-telephone',
+    'EMAIL': 'bi-envelope',
+    'TERMIN': 'bi-calendar-event',
+    'NOTIZ': 'bi-sticky',
+    'SONSTIGES': 'bi-three-dots',
+}
+
+
+class LeadKontakt(models.Model):
+    """Eintrag im Kontaktverlauf eines Leads (Anruf, E-Mail, Termin, Notiz)."""
+
+    lead = models.ForeignKey(
+        Lead, on_delete=models.CASCADE, related_name='kontakte', verbose_name='Lead',
+    )
+    datum = models.DateTimeField(default=timezone.now, verbose_name='Zeitpunkt')
+    art = models.CharField(max_length=20, choices=KONTAKT_ARTEN, default='ANRUF', verbose_name='Art')
+    betreff = models.CharField(max_length=200, blank=True, verbose_name='Betreff')
+    notiz = models.TextField(verbose_name='Notiz')
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Erstellt von',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True, verbose_name='Erstellt am')
+    aktualisiert_am = models.DateTimeField(auto_now=True, verbose_name='Aktualisiert am')
+
+    class Meta:
+        verbose_name = 'Lead-Kontakt'
+        verbose_name_plural = 'Lead-Kontakte'
+        ordering = ['-datum']
+        indexes = [models.Index(fields=['lead', '-datum'], name='crm_leadkontakt_lead_datum')]
+
+    def __str__(self):
+        return f'{self.get_art_display()} {self.datum:%d.%m.%Y} – {self.lead_id}'
+
+    @property
+    def icon(self):
+        return KONTAKT_ART_ICONS.get(self.art, 'bi-chat-left-text')

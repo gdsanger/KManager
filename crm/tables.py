@@ -28,6 +28,10 @@ class LeadTable(tables.Table):
         verbose_name='Verantwortlicher', accessor='verantwortlicher.username',
         order_by='verantwortlicher__username',
     )
+    letzter_kontakt = tables.DateTimeColumn(
+        verbose_name='Letzter Kontakt', format='d.m.Y', attrs={'td': {'class': 'text-nowrap'}},
+        default='–',
+    )
     aktualisiert_am = tables.DateTimeColumn(
         verbose_name='Zuletzt geändert', format='d.m.Y H:i', attrs={'td': {'class': 'text-nowrap'}},
     )
@@ -36,7 +40,7 @@ class LeadTable(tables.Table):
         model = Lead
         fields = (
             'titel', 'firma_kontakt', 'mandant', 'status', 'wahrscheinlichkeit', 'volumen',
-            'erwartetes_abschlussdatum', 'verantwortlicher', 'aktualisiert_am',
+            'erwartetes_abschlussdatum', 'verantwortlicher', 'letzter_kontakt', 'aktualisiert_am',
         )
         sequence = fields
         attrs = {'class': 'table table-hover align-middle'}

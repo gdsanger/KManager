@@ -16,4 +16,7 @@ urlpatterns = [
     path('leads/<int:pk>/bearbeiten/', views.lead_edit, name='lead_edit'),
     path('leads/<int:pk>/status/', views.lead_status, name='lead_status'),
     path('leads/<int:pk>/loeschen/', views.lead_delete, name='lead_delete'),
+    path('leads/<int:pk>/kontakte/neu/', views.lead_kontakt_create, name='lead_kontakt_create'),
+    path('leads/<int:pk>/kontakte/<int:kontakt_pk>/bearbeiten/', views.lead_kontakt_edit, name='lead_kontakt_edit'),
+    path('leads/<int:pk>/kontakte/<int:kontakt_pk>/loeschen/', views.lead_kontakt_delete, name='lead_kontakt_delete'),
 ]
