@@ -1,0 +1,25 @@
+<ul class="nav nav-tabs mb-3" id="lead-tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if aktiver_tab == 'uebersicht' %}active{% endif %}" id="tab-uebersicht" data-bs-toggle="tab"
+                data-bs-target="#pane-uebersicht" type="button" role="tab" aria-controls="pane-uebersicht"
+                aria-selected="{% if aktiver_tab == 'uebersicht' %}true{% else %}false{% endif %}">Übersicht</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if aktiver_tab == 'kontakte' %}active{% endif %}" id="tab-kontakte" data-bs-toggle="tab"
+                data-bs-target="#pane-kontakte" type="button" role="tab" aria-controls="pane-kontakte"
+                aria-selected="{% if aktiver_tab == 'kontakte' %}true{% else %}false{% endif %}"><i class="bi bi-chat-left-text"></i> Kontaktverlauf
+            <span id="kontakt-anzahl" class="badge bg-secondary">{{ kontakte|length }}</span></button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if aktiver_tab == 'wiedervorlagen' %}active{% endif %}" id="tab-wiedervorlagen" data-bs-toggle="tab"
+                data-bs-target="#pane-wiedervorlagen" type="button" role="tab" aria-controls="pane-wiedervorlagen"
+                aria-selected="{% if aktiver_tab == 'wiedervorlagen' %}true{% else %}false{% endif %}"><i class="bi bi-alarm"></i> Wiedervorlagen
+            <span id="wv-anzahl" class="badge bg-secondary">{{ wv_offene|length }}</span></button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if aktiver_tab == 'dokumente' %}active{% endif %}" id="tab-dokumente" data-bs-toggle="tab"
+                data-bs-target="#pane-dokumente" type="button" role="tab" aria-controls="pane-dokumente"
+                aria-selected="{% if aktiver_tab == 'dokumente' %}true{% else %}false{% endif %}"><i class="bi bi-paperclip"></i> Dokumente
+            <span id="dokument-anzahl" class="badge bg-secondary">{{ dokumente|length }}</span></button>
+    </li>
+</ul>

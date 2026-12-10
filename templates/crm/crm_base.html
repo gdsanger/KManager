@@ -1,0 +1,94 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CRM - Domus{% endblock %}</title>
+
+    {% include "includes/_head.html" %}
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="has-sidebar">
+    {% include "includes/_sidebar_boot.html" %}
+
+    {% include "includes/_navbar.html" %}
+
+    <div class="container-fluid page-content">
+        <div class="row">
+            <button class="btn btn-primary d-md-none position-fixed mobile-menu-toggle" id="mobileMenuToggle"
+                    type="button"
+                    aria-controls="sidebarMenu"
+                    aria-label="Menü öffnen"
+                    aria-expanded="false">
+                <i class="bi bi-list"></i>
+            </button>
+
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+            <nav class="d-md-block bg-dark sidebar" id="sidebarMenu" aria-hidden="false">
+                <div class="position-sticky pt-2">
+                    {% include "includes/_sidebar_header.html" with sidebar_title="CRM MENÜ" %}
+
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'crm:home' %}">
+                                <i class="bi bi-speedometer2"></i> <span class="sidebar-text">Dashboard</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.resolver_match.url_name|slice:':4' == 'lead' and request.resolver_match.url_name != 'lead_create' %}active{% endif %}" href="{% url 'crm:lead_list' %}">
+                                <i class="bi bi-person-lines-fill"></i> <span class="sidebar-text">Leads</span>
+                            </a>
+                            <a class="nav-link ps-4 {% if request.resolver_match.url_name == 'lead_create' %}active{% endif %}" href="{% url 'crm:lead_create' %}">
+                                <i class="bi bi-plus-lg"></i> <span class="sidebar-text">Neuer Lead</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.resolver_match.url_name == 'wiedervorlage_list' %}active{% endif %}" href="{% url 'crm:wiedervorlage_list' %}">
+                                <i class="bi bi-alarm"></i> <span class="sidebar-text">Wiedervorlagen</span>
+                            </a>
+                        </li>
+                        {% if crm_leitung %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.resolver_match.url_name|slice:':7' == 'produkt' %}active{% endif %}" href="{% url 'crm:produkt_list' %}">
+                                <i class="bi bi-box-seam"></i> <span class="sidebar-text">Produkte</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </nav>
+
+            <main class="main-panel px-3">
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schließen"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <div class="d-flex justify-content-between align-items-center pt-2 pb-2 mb-2 border-bottom">
+                    <h1 class="page-title">{% block page_title %}CRM{% endblock %}</h1>
+                </div>
+
+                <div class="content-area">
+                    {% block content %}{% endblock %}
+                </div>
+            </main>
+        </div>
+    </div>
+
+    {% include "partials/footer.html" %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
+    <script src="{% static 'js/app.js' %}" defer></script>
+    <script src="{% static 'js/sidebar.js' %}" defer></script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

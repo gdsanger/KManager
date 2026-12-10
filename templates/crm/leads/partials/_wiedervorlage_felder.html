@@ -1,0 +1,10 @@
+<div class="row g-2">
+    <div class="col-md-6"><label class="form-label" for="{{ form.titel.id_for_label }}">Titel</label>{{ form.titel }}{% for e in form.titel.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="col-md-3"><label class="form-label" for="{{ form.faellig_am.id_for_label }}">Fällig am</label>{{ form.faellig_am }}{% for e in form.faellig_am.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="col-md-3"><label class="form-label" for="{{ form.prioritaet.id_for_label }}">Priorität</label>{{ form.prioritaet }}{% for e in form.prioritaet.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% if form.assigned_user %}
+    <div class="col-md-6"><label class="form-label" for="{{ form.assigned_user.id_for_label }}">Zuständig</label>{{ form.assigned_user }}{% for e in form.assigned_user.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endif %}
+    <div class="col-12"><label class="form-label" for="{{ form.beschreibung.id_for_label }}">Beschreibung</label>{{ form.beschreibung }}{% for e in form.beschreibung.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% for e in form.non_field_errors %}<div class="col-12 text-danger small">{{ e }}</div>{% endfor %}
+</div>

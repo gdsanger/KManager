@@ -1,0 +1,177 @@
+{% extends "crm/crm_base.html" %}
+{% load static %}
+
+{% block title %}CRM-Dashboard - Domus{% endblock %}
+
+{% block page_title %}CRM-Dashboard{% endblock %}
+
+{% block content %}
+{% if not mandanten %}
+    <div class="alert alert-warning" role="alert">
+        <i class="bi bi-exclamation-triangle"></i>
+        Ihnen ist noch kein Mandant zugewiesen – bitte wenden Sie sich an die Administration.
+    </div>
+{% else %}
+    <p class="text-muted small mb-2">Mandanten: {% for mandant in mandanten %}{{ mandant }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    <form method="get" class="row g-2 align-items-end mb-4">
+        {% if filter_form.mandant %}
+        <div class="col-auto">
+            <label for="{{ filter_form.mandant.id_for_label }}" class="form-label">{{ filter_form.mandant.label }}</label>
+            {{ filter_form.mandant }}
+        </div>
+        {% endif %}
+        {% if filter_form.verantwortlicher %}
+        <div class="col-auto">
+            <label for="{{ filter_form.verantwortlicher.id_for_label }}" class="form-label">{{ filter_form.verantwortlicher.label }}</label>
+            {{ filter_form.verantwortlicher }}
+        </div>
+        {% endif %}
+        <div class="col-auto">
+            <label for="{{ filter_form.jahr.id_for_label }}" class="form-label">Jahr (Abschlüsse)</label>
+            <input type="number" name="jahr" id="{{ filter_form.jahr.id_for_label }}" class="form-control" value="{{ jahr }}" min="2000" max="2100">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary">Anwenden</button>
+            <a href="{% url 'crm:home' %}" class="btn btn-outline-secondary">Zurücksetzen</a>
+        </div>
+    </form>
+
+    {% if not hat_leads %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <p class="mb-3">Es sind noch keine Leads vorhanden. Legen Sie Ihren ersten Lead an, um den Sales Funnel zu füllen.</p>
+                <a href="{% url 'crm:lead_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg"></i> Ersten Lead anlegen
+                </a>
+            </div>
+        </div>
+    {% else %}
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-lg-4 col-xl-2">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Offene Leads</div>
+                    <div class="crm-kennzahl-wert">{{ kennzahlen.offene_leads }}</div>
+                </div></div>
+            </div>
+            <div class="col-6 col-lg-4 col-xl-2">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Pipeline-Volumen</div>
+                    <div class="crm-kennzahl-wert">{{ kennzahlen.pipeline_volumen|floatformat:"2g" }} €</div>
+                </div></div>
+            </div>
+            <div class="col-6 col-lg-4 col-xl-2">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Gewichtetes Volumen</div>
+                    <div class="crm-kennzahl-wert">{{ kennzahlen.pipeline_gewichtet|floatformat:"2g" }} €</div>
+                </div></div>
+            </div>
+            <div class="col-6 col-lg-4 col-xl-2">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Gewonnen {{ jahr }}</div>
+                    <div class="crm-kennzahl-wert">{{ kennzahlen.gewonnen_anzahl }}</div>
+                    <div class="small">{{ kennzahlen.gewonnen_volumen|floatformat:"2g" }} €</div>
+                </div></div>
+            </div>
+            <div class="col-6 col-lg-4 col-xl-2">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Abschlussquote {{ jahr }}</div>
+                    <div class="crm-kennzahl-wert">
+                        {% if kennzahlen.abschlussquote is None %}–{% else %}{{ kennzahlen.abschlussquote|floatformat:1 }} %{% endif %}
+                    </div>
+                    <div class="small">{{ kennzahlen.gewonnen_anzahl }} gewonnen, {{ kennzahlen.verloren_anzahl }} verloren</div>
+                </div></div>
+            </div>
+            <div class="col-6 col-lg-4 col-xl-2">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Erwartete Abschlüsse diesen Monat</div>
+                    <div class="crm-kennzahl-wert">{{ kennzahlen.erwartet_monat_anzahl }}</div>
+                    <div class="small">{{ kennzahlen.erwartet_monat_volumen|floatformat:"2g" }} €</div>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-8">
+                <div class="card mb-3">
+                    <div class="card-header">Sales Funnel (offene Leads)</div>
+                    <div class="card-body">
+                        <div class="crm-funnel-chart">
+                            <canvas id="crm-funnel-chart" role="img" aria-label="Sales Funnel: Anzahl offener Leads je Status. Die Werte stehen auch in der Tabelle darunter."></canvas>
+                        </div>
+                        <table class="table table-sm mt-3 mb-0">
+                            <caption class="visually-hidden">Sales Funnel nach Status</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Status</th>
+                                    <th scope="col" class="text-end">Anzahl</th>
+                                    <th scope="col" class="text-end">Volumen</th>
+                                    <th scope="col" class="text-end">Gewichtetes Volumen</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for zeile in funnel %}
+                                <tr>
+                                    <th scope="row">{{ zeile.label }}</th>
+                                    <td class="text-end">{{ zeile.anzahl }}</td>
+                                    <td class="text-end">{{ zeile.volumen|floatformat:"2g" }} €</td>
+                                    <td class="text-end">{{ zeile.gewichtet|floatformat:"2g" }} €</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th scope="row">Summe</th>
+                                    <th class="text-end">{{ funnel_summe.anzahl }}</th>
+                                    <th class="text-end">{{ funnel_summe.volumen|floatformat:"2g" }} €</th>
+                                    <th class="text-end">{{ funnel_summe.gewichtet|floatformat:"2g" }} €</th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>Fällige Wiedervorlagen</span>
+                        <a href="{% url 'crm:wiedervorlage_list' %}" class="small">Alle anzeigen</a>
+                    </div>
+                    <ul class="list-group list-group-flush">
+                        {% for wv in wiedervorlagen %}
+                        <li class="list-group-item">
+                            <a href="{% url 'crm:lead_detail' wv.lead.pk %}">{{ wv.titel }}</a>
+                            <div class="small {% if wv.faellig_am < heute %}crm-wiedervorlage-ueberfaellig{% else %}text-muted{% endif %}">
+                                {% if wv.faellig_am < heute %}Überfällig seit {% else %}Fällig am {% endif %}{{ wv.faellig_am|date:"d.m.Y" }}
+                                · {{ wv.lead.titel }}
+                            </div>
+                        </li>
+                        {% empty %}
+                        <li class="list-group-item text-muted">Keine fälligen Wiedervorlagen.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                <div class="card mb-3">
+                    <div class="card-header">Zuletzt bearbeitete Leads</div>
+                    <ul class="list-group list-group-flush">
+                        {% for lead in zuletzt_bearbeitet %}
+                        <li class="list-group-item">
+                            <a href="{% url 'crm:lead_detail' lead.pk %}">{{ lead.titel }}</a>
+                            <div class="small text-muted">{{ lead.get_status_display }} · {{ lead.aktualisiert_am|date:"d.m.Y H:i" }}</div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if hat_leads and mandanten %}
+{{ funnel_chart|json_script:"crm-funnel-data" }}
+<!-- Chart.js – nur auf dieser Seite geladen, nicht im gemeinsamen Head -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/crm_dashboard.js' %}" defer></script>
+{% endif %}
+{% endblock %}

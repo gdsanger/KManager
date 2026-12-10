@@ -551,6 +551,12 @@ def download_dokument(request, dokument_id):
     """
     # Get document from database
     dokument = get_object_or_404(Dokument, pk=dokument_id)
+
+    # CRM-Dokumente nur ausliefern, wenn der Lead für den Benutzer sichtbar ist
+    if dokument.lead_id:
+        from crm.permissions import leads_sichtbar_fuer
+        if not leads_sichtbar_fuer(request.user).filter(pk=dokument.lead_id).exists():
+            raise Http404("Dokument nicht gefunden.")
     
     # Get absolute file path
     file_path = dokument.get_absolute_path()
@@ -606,7 +612,7 @@ def vermietung_home(request):
     
     active_vertraege = Vertrag.objects.currently_active().count()
     # Count all activities that are NOT 'ABGEBROCHEN' or 'ERLEDIGT' (i.e., OFFEN and IN_BEARBEITUNG)
-    offene_aktivitaeten = Aktivitaet.objects.exclude(
+    offene_aktivitaeten = Aktivitaet.objects.filter(lead__isnull=True).exclude(
         status__in=['ABGEBROCHEN', 'ERLEDIGT']
     ).count()
     total_kunden = Adresse.objects.filter(adressen_type='KUNDE').count()
@@ -2944,7 +2950,7 @@ def aktivitaet_kanban(request):
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
         'mietobjekt', 'vertrag', 'kunde'
-    ).all()
+    ).all().filter(lead__isnull=True)
     
     # Apply user-based filter
     if filter_mode == 'responsible':
@@ -3018,7 +3024,7 @@ def aktivitaet_list(request):
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
         'mietobjekt', 'vertrag', 'kunde'
-    ).all()
+    ).all().filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
     aktivitaeten = aktivitaeten.filter(
@@ -3085,7 +3091,7 @@ def aktivitaet_serie_list(request):
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
         'mietobjekt', 'vertrag', 'kunde', 'bereich'
-    ).filter(ist_serie=True)
+    ).filter(ist_serie=True).filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
     aktivitaeten = aktivitaeten.filter(
@@ -3156,7 +3162,7 @@ def aktivitaet_assigned_list(request):
         'mietobjekt', 'vertrag', 'kunde'
     ).filter(
         assigned_user=request.user
-    )
+    ).filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
     aktivitaeten = aktivitaeten.filter(
@@ -3223,7 +3229,7 @@ def aktivitaet_created_list(request):
         'mietobjekt', 'vertrag', 'kunde'
     ).filter(
         ersteller=request.user
-    )
+    ).filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
     aktivitaeten = aktivitaeten.filter(

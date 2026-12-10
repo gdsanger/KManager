@@ -60,7 +60,7 @@ def send_activity_notifications(sender, instance, created, **kwargs):
             if instance.assigned_user.email:
                 try:
                     # Build activity URL
-                    activity_url = reverse('vermietung:aktivitaet_edit', kwargs={'pk': instance.pk})
+                    activity_url = instance.get_bearbeiten_url()
                     # Make it absolute (assuming request is not available here)
                     # In production, you might want to configure BASE_URL in settings
                     from django.conf import settings
@@ -120,7 +120,7 @@ def send_activity_notifications(sender, instance, created, **kwargs):
     # Case 3: Activity marked as completed
     if not created and instance.status == 'ERLEDIGT' and original_status != 'ERLEDIGT':
         # Build activity URL
-        activity_url = reverse('vermietung:aktivitaet_edit', kwargs={'pk': instance.pk})
+        activity_url = instance.get_bearbeiten_url()
         from django.conf import settings
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
         activity_url = f"{base_url}{activity_url}"
@@ -219,7 +219,7 @@ def handle_cc_users_changed(sender, instance, action, pk_set, **kwargs):
         
         try:
             # Build activity URL
-            activity_url = reverse('vermietung:aktivitaet_edit', kwargs={'pk': instance.pk})
+            activity_url = instance.get_bearbeiten_url()
             from django.conf import settings
             base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
             activity_url = f"{base_url}{activity_url}"

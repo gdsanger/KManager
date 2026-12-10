@@ -1,0 +1,62 @@
+{% extends "crm/crm_base.html" %}
+
+{% block title %}Wiedervorlagen - CRM - Domus{% endblock %}
+
+{% block page_title %}Meine Wiedervorlagen{% endblock %}
+
+{% block content %}
+{% if ist_leitung %}
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label for="zustaendig" class="form-label">Zuständig</label>
+        <select name="zustaendig" id="zustaendig" class="form-select">
+            <option value="eigene" {% if not alle_benutzer %}selected{% endif %}>Eigene</option>
+            <option value="alle" {% if alle_benutzer %}selected{% endif %}>Alle Benutzer meiner Mandanten</option>
+        </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filtern</button></div>
+</form>
+{% endif %}
+
+{% if not gesamt %}
+<p class="text-muted">Keine offenen Wiedervorlagen.</p>
+{% endif %}
+
+{% for gruppe in gruppen %}
+{% if gruppe.eintraege %}
+<h2 class="h5 mt-4 {{ gruppe.klasse }}">{{ gruppe.titel }} <span class="badge bg-secondary">{{ gruppe.eintraege|length }}</span></h2>
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Fällig am</th><th>Titel</th><th>Lead</th><th>Mandant</th><th>Priorität</th>
+                {% if alle_benutzer %}<th>Zuständig</th>{% endif %}
+                <th class="text-end">Aktion</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for wv in gruppe.eintraege %}
+            <tr id="wv-zeile-{{ wv.pk }}">
+                <td class="text-nowrap">{{ wv.faellig_am|date:"d.m.Y" }}</td>
+                <td>{{ wv.titel }}</td>
+                <td><a href="{% url 'crm:lead_detail' wv.lead_id %}#wiedervorlagen">{{ wv.lead.titel }}</a></td>
+                <td>{{ wv.lead.mandant.name }}</td>
+                <td>{{ wv.get_prioritaet_display }}</td>
+                {% if alle_benutzer %}<td>{{ wv.assigned_user.username|default:"–" }}</td>{% endif %}
+                <td class="text-end">
+                    <form hx-post="{% url 'crm:wiedervorlage_erledigt' wv.lead_id wv.pk %}" hx-target="#wv-zeile-{{ wv.pk }}"
+                          hx-swap="outerHTML" hx-indicator="#wv-indicator-{{ wv.pk }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="von" value="liste">
+                        <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-check-lg"></i> Erledigt</button>
+                        <span id="wv-indicator-{{ wv.pk }}" class="htmx-indicator spinner-border spinner-border-sm" role="status"></span>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}
