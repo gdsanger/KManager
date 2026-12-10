@@ -1,5 +1,38 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
+
+from core.models import ANREDEN
+
+LEAD_STATUS = [
+    ('NEU', 'Neu'), ('KONTAKTIERT', 'Kontaktiert'), ('QUALIFIZIERT', 'Qualifiziert'),
+    ('ANGEBOT', 'Angebot'), ('VERHANDLUNG', 'Verhandlung'),
+    ('GEWONNEN', 'Gewonnen'), ('VERLOREN', 'Verloren'),
+]
+STATUS_WAHRSCHEINLICHKEIT = {
+    'NEU': 10, 'KONTAKTIERT': 20, 'QUALIFIZIERT': 40,
+    'ANGEBOT': 60, 'VERHANDLUNG': 80, 'GEWONNEN': 100, 'VERLOREN': 0,
+}
+OFFENE_STATUS = ['NEU', 'KONTAKTIERT', 'QUALIFIZIERT', 'ANGEBOT', 'VERHANDLUNG']
+STATUS_BADGES = {
+    'NEU': 'bg-secondary',
+    'KONTAKTIERT': 'bg-info text-dark',
+    'QUALIFIZIERT': 'bg-primary',
+    'ANGEBOT': 'bg-warning text-dark',
+    'VERHANDLUNG': 'bg-warning text-dark',
+    'GEWONNEN': 'bg-success',
+    'VERLOREN': 'bg-danger',
+}
+ABGESCHLOSSENE_STATUS = ['GEWONNEN', 'VERLOREN']
+LEAD_QUELLEN = [
+    ('WEBSITE', 'Website'), ('EMPFEHLUNG', 'Empfehlung'), ('MESSE', 'Messe/Veranstaltung'),
+    ('TELEFON', 'Telefonische Anfrage'), ('KALTAKQUISE', 'Kaltakquise'),
+    ('BESTANDSKUNDE', 'Bestandskunde'), ('SONSTIGES', 'Sonstiges'),
+]
 
 
 class CrmBenutzerprofil(models.Model):
@@ -68,3 +101,124 @@ class CrmProdukt(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Lead(models.Model):
+    """Interessent / Verkaufschance im CRM (immer genau einem Mandanten zugeordnet)."""
+
+    mandant = models.ForeignKey(
+        'core.Mandant', on_delete=models.PROTECT,
+        related_name='crm_leads', verbose_name='Mandant',
+    )
+    titel = models.CharField(max_length=200, verbose_name='Titel')
+
+    firma = models.CharField(max_length=200, blank=True, verbose_name='Firma')
+    anrede = models.CharField(max_length=10, choices=ANREDEN, blank=True, verbose_name='Anrede')
+    vorname = models.CharField(max_length=100, blank=True, verbose_name='Vorname')
+    nachname = models.CharField(max_length=100, blank=True, verbose_name='Nachname')
+    position = models.CharField(max_length=100, blank=True, verbose_name='Position')
+    email = models.EmailField(blank=True, verbose_name='E-Mail')
+    telefon = models.CharField(max_length=50, blank=True, verbose_name='Telefon')
+    mobil = models.CharField(max_length=50, blank=True, verbose_name='Mobil')
+    website = models.URLField(blank=True, verbose_name='Website')
+
+    strasse = models.CharField(max_length=200, blank=True, verbose_name='Straße')
+    plz = models.CharField(max_length=10, blank=True, verbose_name='PLZ')
+    ort = models.CharField(max_length=100, blank=True, verbose_name='Ort')
+    land = models.CharField(max_length=100, default='Deutschland', blank=True, verbose_name='Land')
+
+    quelle = models.CharField(max_length=20, choices=LEAD_QUELLEN, blank=True, verbose_name='Quelle')
+    status = models.CharField(max_length=20, choices=LEAD_STATUS, default='NEU', verbose_name='Status')
+    wahrscheinlichkeit = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        verbose_name='Abschlusswahrscheinlichkeit (%)',
+    )
+    volumen = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name='Auftragsvolumen (netto)',
+    )
+    erwartetes_abschlussdatum = models.DateField(
+        null=True, blank=True, verbose_name='Erwartetes Abschlussdatum',
+    )
+    abgeschlossen_am = models.DateField(
+        null=True, blank=True, editable=False, verbose_name='Abgeschlossen am',
+    )
+    verlustgrund = models.TextField(blank=True, verbose_name='Verlustgrund')
+    beschreibung = models.TextField(blank=True, verbose_name='Beschreibung')
+    produkte = models.ManyToManyField(
+        CrmProdukt, blank=True, related_name='leads', verbose_name='Produkte/Dienstleistungen',
+    )
+
+    verantwortlicher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='crm_leads', verbose_name='Verantwortlicher',
+    )
+    erstellt_von = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name='Erstellt von',
+    )
+    erstellt_am = models.DateTimeField(auto_now_add=True, verbose_name='Erstellt am')
+    aktualisiert_am = models.DateTimeField(auto_now=True, verbose_name='Aktualisiert am')
+
+    class Meta:
+        verbose_name = 'Lead'
+        verbose_name_plural = 'Leads'
+        ordering = ['-aktualisiert_am']
+        indexes = [
+            models.Index(fields=['mandant'], name='crm_lead_mandant_idx'),
+            models.Index(fields=['status'], name='crm_lead_status_idx'),
+            models.Index(fields=['verantwortlicher'], name='crm_lead_verantw_idx'),
+        ]
+
+    def __str__(self):
+        zusatz = self.firma or self.kontakt_name()
+        return f'{self.titel} ({zusatz})' if zusatz else self.titel
+
+    def kontakt_name(self):
+        """Vorname + Nachname, sonst Firma."""
+        name = f'{self.vorname} {self.nachname}'.strip()
+        return name or self.firma
+
+    @property
+    def gewichtetes_volumen(self):
+        return (self.volumen or Decimal('0')) * (self.wahrscheinlichkeit or 0) / 100
+
+    @property
+    def status_badge_klasse(self):
+        return STATUS_BADGES.get(self.status, 'bg-secondary')
+
+    @property
+    def ist_offen(self):
+        return self.status in OFFENE_STATUS
+
+    def clean(self):
+        super().clean()
+        fehler = {}
+        if not (self.firma or '').strip() and not (self.nachname or '').strip():
+            fehler['firma'] = 'Bitte mindestens Firma oder Nachname angeben.'
+        if self.status == 'VERLOREN' and not (self.verlustgrund or '').strip():
+            fehler['verlustgrund'] = 'Bei Status „Verloren“ ist ein Verlustgrund erforderlich.'
+        if fehler:
+            raise ValidationError(fehler)
+
+    def save(self, *args, **kwargs):
+        alter_status = None
+        if self.pk:
+            alter_status = (
+                Lead.objects.filter(pk=self.pk).values_list('status', flat=True).first()
+            )
+        if self.status == 'GEWONNEN':
+            self.wahrscheinlichkeit = 100
+        elif self.status == 'VERLOREN':
+            self.wahrscheinlichkeit = 0
+        elif self.wahrscheinlichkeit is None:
+            self.wahrscheinlichkeit = STATUS_WAHRSCHEINLICHKEIT.get(self.status, 0)
+
+        if self.status in ABGESCHLOSSENE_STATUS:
+            if alter_status != self.status or self.abgeschlossen_am is None:
+                self.abgeschlossen_am = timezone.localdate()
+        else:
+            self.abgeschlossen_am = None
+        super().save(*args, **kwargs)

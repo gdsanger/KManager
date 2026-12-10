@@ -1,10 +1,18 @@
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from crm.forms import CrmProduktForm
-from crm.models import CrmProdukt
-from crm.permissions import crm_leitung_required, crm_mandanten_fuer, crm_required
+from django_tables2 import RequestConfig
+
+from crm.filters import LeadFilter
+from crm.forms import CrmProduktForm, LeadForm
+from crm.models import LEAD_STATUS, STATUS_WAHRSCHEINLICHKEIT, CrmProdukt
+from crm.permissions import (
+    crm_leitung_required, crm_mandanten_fuer, crm_required, get_lead_oder_404,
+    leads_sichtbar_fuer, user_is_crm_leitung,
+)
+from crm.tables import LeadTable
 
 
 @crm_required
@@ -71,6 +79,109 @@ def produkt_edit(request, pk):
 def produkt_delete(request, pk):
     produkt = _eigenes_produkt(request, pk)
     name = produkt.name
+    if produkt.leads.exists():
+        messages.error(request, 'Produkt wird in Leads verwendet und kann nur deaktiviert werden.')
+        return redirect('crm:produkt_list')
     produkt.delete()
     messages.success(request, f'Produkt „{name}“ wurde gelöscht.')
     return redirect('crm:produkt_list')
+
+
+# ---------------------------------------------------------------------------
+# Leads
+# ---------------------------------------------------------------------------
+
+def _darf_loeschen(user, lead):
+    return user_is_crm_leitung(user) or lead.verantwortlicher_id == user.id
+
+
+@crm_required
+def lead_list(request):
+    """Lead-Liste mit Filter; Basis ist immer die Sichtbarkeit des Benutzers."""
+    basis = leads_sichtbar_fuer(request.user).select_related('mandant', 'verantwortlicher')
+    filterset = LeadFilter(request.GET, queryset=basis, request=request)
+    table = LeadTable(
+        filterset.qs, zeige_verantwortlichen=user_is_crm_leitung(request.user),
+    )
+    RequestConfig(request, paginate={'per_page': 25}).configure(table)
+    return render(request, 'crm/leads/list.html', {'filter': filterset, 'table': table})
+
+
+@crm_required
+def lead_create(request):
+    form = LeadForm(request.POST or None, user=request.user)
+    if request.method == 'POST' and form.is_valid():
+        lead = form.save()
+        messages.success(request, f'Lead „{lead.titel}“ wurde angelegt.')
+        return redirect('crm:lead_detail', pk=lead.pk)
+    return render(request, 'crm/leads/form.html', _form_context(form, None))
+
+
+@crm_required
+def lead_edit(request, pk):
+    lead = get_lead_oder_404(request.user, pk)
+    form = LeadForm(request.POST or None, instance=lead, user=request.user)
+    if request.method == 'POST' and form.is_valid():
+        lead = form.save()
+        messages.success(request, f'Lead „{lead.titel}“ wurde gespeichert.')
+        return redirect('crm:lead_detail', pk=lead.pk)
+    return render(request, 'crm/leads/form.html', _form_context(form, lead))
+
+
+def _form_context(form, lead):
+    return {
+        'form': form,
+        'lead': lead,
+        'status_wahrscheinlichkeit': STATUS_WAHRSCHEINLICHKEIT,
+    }
+
+
+@crm_required
+def lead_detail(request, pk):
+    lead = get_lead_oder_404(request.user, pk)
+    lead = leads_sichtbar_fuer(request.user).select_related(
+        'mandant', 'verantwortlicher',
+    ).prefetch_related('produkte').get(pk=lead.pk)
+    return render(request, 'crm/leads/detail.html', {
+        'lead': lead,
+        'status_choices': LEAD_STATUS,
+        'aktiver_tab': 'uebersicht',
+        'darf_loeschen': _darf_loeschen(request.user, lead),
+    })
+
+
+@crm_required
+@require_POST
+def lead_status(request, pk):
+    """Schnell-Statuswechsel (HTMX); rendert den Kopfbereich neu."""
+    lead = get_lead_oder_404(request.user, pk)
+    neu = request.POST.get('status', '')
+    fehler = None
+    if neu not in dict(LEAD_STATUS):
+        fehler = 'Ungültiger Status.'
+    elif neu == 'VERLOREN' and not request.POST.get('verlustgrund', '').strip():
+        fehler = 'Bei Status „Verloren“ ist ein Verlustgrund erforderlich.'
+    if fehler is None and neu != lead.status:
+        lead.status = neu
+        # Standard-Wahrscheinlichkeit des neuen Status übernehmen.
+        lead.wahrscheinlichkeit = STATUS_WAHRSCHEINLICHKEIT[neu]
+        if neu == 'VERLOREN':
+            lead.verlustgrund = request.POST['verlustgrund'].strip()
+        lead.save()
+    return render(request, 'crm/leads/partials/_kopf.html', {
+        'lead': lead,
+        'status_choices': LEAD_STATUS,
+        'fehler': fehler,
+    })
+
+
+@crm_required
+@require_POST
+def lead_delete(request, pk):
+    lead = get_lead_oder_404(request.user, pk)
+    if not _darf_loeschen(request.user, lead):
+        raise PermissionDenied
+    titel = lead.titel
+    lead.delete()
+    messages.success(request, f'Lead „{titel}“ wurde gelöscht.')
+    return redirect('crm:lead_list')

@@ -1,0 +1,67 @@
+{% extends "crm/crm_base.html" %}
+{% load static %}
+
+{% block title %}{% if lead %}Lead bearbeiten{% else %}Neuer Lead{% endif %} - CRM - Domus{% endblock %}
+
+{% block page_title %}{% if lead %}Lead bearbeiten{% else %}Neuer Lead{% endif %}{% endblock %}
+
+{% block content %}
+<form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for hidden in form.hidden_fields %}
+        {{ hidden }}
+        {% for error in hidden.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    {% endfor %}
+
+    <h2 class="h5">Verkaufschance</h2>
+    <div class="row g-3 mb-4">
+        {% if form.mandant.is_hidden is False %}<div class="col-md-4">{% include "crm/leads/_feld.html" with field=form.mandant %}</div>{% endif %}
+        <div class="col-md-8">{% include "crm/leads/_feld.html" with field=form.titel %}</div>
+        <div class="col-md-3">{% include "crm/leads/_feld.html" with field=form.status %}</div>
+        <div class="col-md-3">{% include "crm/leads/_feld.html" with field=form.wahrscheinlichkeit %}</div>
+        <div class="col-md-3">{% include "crm/leads/_feld.html" with field=form.volumen %}</div>
+        <div class="col-md-3">{% include "crm/leads/_feld.html" with field=form.erwartetes_abschlussdatum %}</div>
+        <div class="col-12" id="verlustgrund-gruppe">{% include "crm/leads/_feld.html" with field=form.verlustgrund %}</div>
+        <div class="col-md-4">{% include "crm/leads/_feld.html" with field=form.quelle %}</div>
+        {% if form.verantwortlicher %}<div class="col-md-4">{% include "crm/leads/_feld.html" with field=form.verantwortlicher %}</div>{% endif %}
+    </div>
+
+    <h2 class="h5">Kontakt</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">{% include "crm/leads/_feld.html" with field=form.firma %}</div>
+        <div class="col-md-2">{% include "crm/leads/_feld.html" with field=form.anrede %}</div>
+        <div class="col-md-4">{% include "crm/leads/_feld.html" with field=form.position %}</div>
+        <div class="col-md-6">{% include "crm/leads/_feld.html" with field=form.vorname %}</div>
+        <div class="col-md-6">{% include "crm/leads/_feld.html" with field=form.nachname %}</div>
+        <div class="col-md-6">{% include "crm/leads/_feld.html" with field=form.email %}</div>
+        <div class="col-md-3">{% include "crm/leads/_feld.html" with field=form.telefon %}</div>
+        <div class="col-md-3">{% include "crm/leads/_feld.html" with field=form.mobil %}</div>
+        <div class="col-md-12">{% include "crm/leads/_feld.html" with field=form.website %}</div>
+    </div>
+
+    <h2 class="h5">Anschrift</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-md-12">{% include "crm/leads/_feld.html" with field=form.strasse %}</div>
+        <div class="col-md-2">{% include "crm/leads/_feld.html" with field=form.plz %}</div>
+        <div class="col-md-5">{% include "crm/leads/_feld.html" with field=form.ort %}</div>
+        <div class="col-md-5">{% include "crm/leads/_feld.html" with field=form.land %}</div>
+    </div>
+
+    <h2 class="h5">Produkte &amp; Notizen</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-12">{% include "crm/leads/_feld.html" with field=form.produkte %}</div>
+        <div class="col-12">{% include "crm/leads/_feld.html" with field=form.beschreibung %}</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Speichern</button>
+    <a href="{% if lead %}{% url 'crm:lead_detail' lead.pk %}{% else %}{% url 'crm:lead_list' %}{% endif %}" class="btn btn-secondary">Abbrechen</a>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+{{ status_wahrscheinlichkeit|json_script:"status-wahrscheinlichkeit" }}
+<script src="{% static 'js/crm_lead_form.js' %}"></script>
+{% endblock %}

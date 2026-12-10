@@ -10,4 +10,10 @@ urlpatterns = [
     path('produkte/neu/', views.produkt_create, name='produkt_create'),
     path('produkte/<int:pk>/bearbeiten/', views.produkt_edit, name='produkt_edit'),
     path('produkte/<int:pk>/loeschen/', views.produkt_delete, name='produkt_delete'),
+    path('leads/', views.lead_list, name='lead_list'),
+    path('leads/neu/', views.lead_create, name='lead_create'),
+    path('leads/<int:pk>/', views.lead_detail, name='lead_detail'),
+    path('leads/<int:pk>/bearbeiten/', views.lead_edit, name='lead_edit'),
+    path('leads/<int:pk>/status/', views.lead_status, name='lead_status'),
+    path('leads/<int:pk>/loeschen/', views.lead_delete, name='lead_delete'),
 ]

@@ -1,0 +1,29 @@
+<div id="lead-kopf" class="card mb-3">
+    <div class="card-body">
+        {% if fehler %}<div class="alert alert-danger">{{ fehler }}</div>{% endif %}
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+                <h2 class="h4 mb-1">{{ lead.titel }}</h2>
+                <span class="badge {{ lead.status_badge_klasse }}">{{ lead.get_status_display }}</span>
+            </div>
+            <form hx-post="{% url 'crm:lead_status' lead.pk %}" hx-trigger="change[target.value!='VERLOREN']"
+                  hx-target="#lead-kopf" hx-swap="outerHTML" class="d-flex align-items-center gap-2" id="lead-status-form">
+                {% csrf_token %}
+                <label for="lead-status-select" class="form-label mb-0">Status ändern:</label>
+                <select name="status" id="lead-status-select" class="form-select form-select-sm w-auto"
+                        data-aktuell="{{ lead.status }}">
+                    {% for wert, label in status_choices %}
+                        <option value="{{ wert }}" {% if wert == lead.status %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+        <dl class="row mt-3 mb-0">
+            <dt class="col-sm-3 col-lg-2">Wahrscheinlichkeit</dt><dd class="col-sm-3 col-lg-2">{{ lead.wahrscheinlichkeit }} %</dd>
+            <dt class="col-sm-3 col-lg-2">Volumen (netto)</dt><dd class="col-sm-3 col-lg-2">{{ lead.volumen|floatformat:2 }} €</dd>
+            <dt class="col-sm-3 col-lg-2">Gewichtet</dt><dd class="col-sm-3 col-lg-2">{{ lead.gewichtetes_volumen|floatformat:2 }} €</dd>
+            <dt class="col-sm-3 col-lg-2">Mandant</dt><dd class="col-sm-3 col-lg-2">{{ lead.mandant }}</dd>
+            <dt class="col-sm-3 col-lg-2">Verantwortlicher</dt><dd class="col-sm-3 col-lg-2">{{ lead.verantwortlicher.get_full_name|default:lead.verantwortlicher.username }}</dd>
+        </dl>
+    </div>
+</div>
