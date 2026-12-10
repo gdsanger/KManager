@@ -67,6 +67,9 @@
     <div class="tab-pane fade {% if aktiver_tab == 'kontakte' %}show active{% endif %}" id="pane-kontakte" role="tabpanel" aria-labelledby="tab-kontakte">
         {% include "crm/leads/partials/_kontaktverlauf.html" %}
     </div>
+    <div class="tab-pane fade {% if aktiver_tab == 'wiedervorlagen' %}show active{% endif %}" id="pane-wiedervorlagen" role="tabpanel" aria-labelledby="tab-wiedervorlagen">
+        {% include "crm/leads/partials/_wiedervorlagen.html" %}
+    </div>
 </div>
 
 {% include "crm/leads/_verlust_modal.html" %}
@@ -93,4 +96,5 @@
 
 {% block extra_js %}
 <script src="{% static 'js/crm_lead_detail.js' %}"></script>
+<script src="{% static 'js/crm_lead_tabs.js' %}"></script>
 {% endblock %}

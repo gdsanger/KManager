@@ -19,4 +19,9 @@ urlpatterns = [
     path('leads/<int:pk>/kontakte/neu/', views.lead_kontakt_create, name='lead_kontakt_create'),
     path('leads/<int:pk>/kontakte/<int:kontakt_pk>/bearbeiten/', views.lead_kontakt_edit, name='lead_kontakt_edit'),
     path('leads/<int:pk>/kontakte/<int:kontakt_pk>/loeschen/', views.lead_kontakt_delete, name='lead_kontakt_delete'),
+    path('leads/<int:pk>/wiedervorlagen/neu/', views.wiedervorlage_create, name='wiedervorlage_create'),
+    path('leads/<int:pk>/wiedervorlagen/<int:wv_pk>/bearbeiten/', views.wiedervorlage_edit, name='wiedervorlage_edit'),
+    path('leads/<int:pk>/wiedervorlagen/<int:wv_pk>/erledigt/', views.wiedervorlage_erledigt, name='wiedervorlage_erledigt'),
+    path('leads/<int:pk>/wiedervorlagen/<int:wv_pk>/loeschen/', views.wiedervorlage_delete, name='wiedervorlage_delete'),
+    path('wiedervorlagen/', views.wiedervorlage_list, name='wiedervorlage_list'),
 ]

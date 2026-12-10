@@ -49,7 +49,7 @@ class Command(BaseCommand):
             assigned_user__email__isnull=False,  # Assigned user has email
         ).exclude(
             assigned_user__email=''  # Exclude empty email strings
-        ).select_related('assigned_user', 'ersteller', 'mietobjekt', 'vertrag', 'kunde')
+        ).select_related('assigned_user', 'ersteller', 'mietobjekt', 'vertrag', 'kunde', 'lead')
         
         total_count = activities.count()
         
@@ -65,13 +65,15 @@ class Command(BaseCommand):
         for activity in activities:
             try:
                 # Build activity URL
-                activity_url = reverse('vermietung:aktivitaet_edit', kwargs={'pk': activity.pk})
+                activity_url = activity.get_bearbeiten_url()
                 base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
                 activity_url = f"{base_url}{activity_url}"
                 
                 # Get context display
                 context_display = None
-                if activity.vertrag:
+                if activity.lead_id:
+                    context_display = activity.get_context_display()
+                elif activity.vertrag:
                     context_display = f"Vertrag: {activity.vertrag}"
                 elif activity.mietobjekt:
                     context_display = f"Mietobjekt: {activity.mietobjekt}"

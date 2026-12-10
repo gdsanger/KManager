@@ -1,6 +1,7 @@
 """django-tables2-Tabellen für das CRM."""
 import django_tables2 as tables
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html
 
 from crm.models import Lead
@@ -32,6 +33,9 @@ class LeadTable(tables.Table):
         verbose_name='Letzter Kontakt', format='d.m.Y', attrs={'td': {'class': 'text-nowrap'}},
         default='–',
     )
+    naechste_wiedervorlage = tables.Column(
+        verbose_name='Nächste Wiedervorlage', empty_values=(), attrs={'td': {'class': 'text-nowrap'}},
+    )
     aktualisiert_am = tables.DateTimeColumn(
         verbose_name='Zuletzt geändert', format='d.m.Y H:i', attrs={'td': {'class': 'text-nowrap'}},
     )
@@ -40,7 +44,8 @@ class LeadTable(tables.Table):
         model = Lead
         fields = (
             'titel', 'firma_kontakt', 'mandant', 'status', 'wahrscheinlichkeit', 'volumen',
-            'erwartetes_abschlussdatum', 'verantwortlicher', 'letzter_kontakt', 'aktualisiert_am',
+            'erwartetes_abschlussdatum', 'verantwortlicher', 'letzter_kontakt', 'naechste_wiedervorlage',
+            'aktualisiert_am',
         )
         sequence = fields
         attrs = {'class': 'table table-hover align-middle'}
@@ -69,3 +74,15 @@ class LeadTable(tables.Table):
 
     def render_volumen(self, value):
         return f'{value:,.2f} €'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+    def render_naechste_wiedervorlage(self, record):
+        datum = getattr(record, 'naechste_wiedervorlage', None)
+        if datum is None:
+            if record.ist_offen:
+                return format_html(
+                    '<i class="bi bi-exclamation-triangle text-warning" title="Keine Wiedervorlage" '
+                    'aria-label="Keine Wiedervorlage"></i>'
+                )
+            return '–'
+        klasse = 'text-danger fw-bold' if datum < timezone.localdate() else ''
+        return format_html('<span class="{}">{}</span>', klasse, datum.strftime('%d.%m.%Y'))
