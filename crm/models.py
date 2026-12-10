@@ -160,6 +160,11 @@ class Lead(models.Model):
         related_name='+', verbose_name='Erstellt von',
     )
     erstellt_am = models.DateTimeField(auto_now_add=True, verbose_name='Erstellt am')
+    kunde = models.ForeignKey(
+        'core.Adresse', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='crm_leads', limit_choices_to={'adressen_type': 'KUNDE'},
+        verbose_name='Kunde',
+    )
     aktualisiert_am = models.DateTimeField(auto_now=True, verbose_name='Aktualisiert am')
 
     class Meta:

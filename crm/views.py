@@ -15,13 +15,17 @@ from django.views.decorators.http import require_POST
 from django_tables2 import RequestConfig
 
 from crm.filters import LeadFilter
-from crm.forms import CrmProduktForm, LeadDokumentUploadForm, LeadForm, LeadKontaktForm, WiedervorlageForm
+from crm.forms import CrmProduktForm, KundeUebernehmenForm, LeadDokumentUploadForm, LeadForm, LeadKontaktForm, WiedervorlageForm
 from crm.models import LEAD_STATUS, STATUS_WAHRSCHEINLICHKEIT, CrmProdukt
 from crm.permissions import (
     crm_leitung_required, crm_mandanten_fuer, crm_required, get_lead_oder_404,
     leads_sichtbar_fuer, user_is_crm_leitung,
 )
+from crm.services import (
+    finde_kundendubletten, lead_als_kunde_uebernehmen, lead_mit_kunde_verknuepfen,
+)
 from crm.tables import LeadTable
+from vermietung.permissions import user_has_vermietung_access
 from vermietung.models import Aktivitaet, Dokument
 
 
@@ -158,13 +162,14 @@ def _form_context(form, lead):
 def lead_detail(request, pk):
     lead = get_lead_oder_404(request.user, pk)
     lead = leads_sichtbar_fuer(request.user).select_related(
-        'mandant', 'verantwortlicher',
+        'mandant', 'verantwortlicher', 'kunde',
     ).prefetch_related('produkte').annotate(
         letzter_kontakt=Max('kontakte__datum'),
     ).get(pk=lead.pk)
     return render(request, 'crm/leads/detail.html', {
         'lead': lead,
         'status_choices': LEAD_STATUS,
+        'hat_vermietung_zugriff': user_has_vermietung_access(request.user),
         'aktiver_tab': 'uebersicht',
         'darf_loeschen': _darf_loeschen(request.user, lead),
         **_kontakt_context(request.user, lead),
@@ -194,6 +199,7 @@ def lead_status(request, pk):
     return render(request, 'crm/leads/partials/_kopf.html', {
         'lead': lead,
         'status_choices': LEAD_STATUS,
+        'hat_vermietung_zugriff': user_has_vermietung_access(request.user),
         'fehler': fehler,
     })
 
@@ -208,6 +214,81 @@ def lead_delete(request, pk):
     lead.delete()
     messages.success(request, f'Lead „{titel}“ wurde gelöscht.')
     return redirect('crm:lead_list')
+
+
+# ---------------------------------------------------------------------------
+# Kunde übernehmen
+# ---------------------------------------------------------------------------
+
+def _lead_fuer_kundenuebernahme(user, pk):
+    """Lead laden (404, falls nicht sichtbar); nur Verantwortlicher bzw. Leitung darf übernehmen."""
+    lead = get_lead_oder_404(user, pk)
+    if not _darf_loeschen(user, lead):
+        raise PermissionDenied
+    return lead
+
+
+def _kunde_modal(request, lead, form, fehler=None):
+    return render(request, 'crm/leads/partials/_kunde_uebernehmen.html', {
+        'lead': lead,
+        'form': form,
+        'dubletten': finde_kundendubletten(lead),
+        'fehler': fehler,
+    })
+
+
+def _kunde_erfolg(request, lead, text):
+    messages.success(request, text)
+    ziel = reverse('crm:lead_detail', args=[lead.pk])
+    if request.headers.get('HX-Request'):
+        response = HttpResponse(status=204)
+        response['HX-Redirect'] = ziel
+        return response
+    return redirect(ziel)
+
+
+@crm_required
+def lead_kunde_uebernehmen(request, pk):
+    """GET: Modal mit vorbelegter Anschrift; POST: Kunde anlegen und verknüpfen."""
+    lead = _lead_fuer_kundenuebernahme(request.user, pk)
+    if lead.status != 'GEWONNEN' or lead.kunde_id:
+        return HttpResponse('Lead kann nicht als Kunde übernommen werden.', status=400)
+    if request.method != 'POST':
+        form = KundeUebernehmenForm(initial={
+            'strasse': lead.strasse, 'plz': lead.plz, 'ort': lead.ort, 'land': lead.land,
+        })
+        return _kunde_modal(request, lead, form)
+    form = KundeUebernehmenForm(request.POST)
+    if not form.is_valid():
+        return _kunde_modal(request, lead, form)
+    try:
+        adresse = lead_als_kunde_uebernehmen(lead, form.cleaned_data, request.user)
+    except ValidationError as exc:
+        return _kunde_modal(request, lead, form, fehler=_fehlertext(exc))
+    return _kunde_erfolg(
+        request, lead, f'Kunde {adresse.full_name()} (Debitor {adresse.debitor_number}) wurde angelegt.',
+    )
+
+
+@crm_required
+@require_POST
+def lead_kunde_verknuepfen(request, pk):
+    """Lead mit einem vorhandenen Kunden aus den Dublettentreffern verknüpfen."""
+    lead = _lead_fuer_kundenuebernahme(request.user, pk)
+    if lead.status != 'GEWONNEN' or lead.kunde_id:
+        return HttpResponse('Lead kann nicht mit einem Kunden verknüpft werden.', status=400)
+    try:
+        adresse_id = int(request.POST.get('adresse_id', ''))
+    except ValueError:
+        return HttpResponse('Ungültiger Kunde.', status=400)
+    adresse = finde_kundendubletten(lead).filter(pk=adresse_id).first()
+    if adresse is None:
+        return HttpResponse('Ungültiger Kunde.', status=400)
+    try:
+        lead_mit_kunde_verknuepfen(lead, adresse, request.user)
+    except ValidationError as exc:
+        return HttpResponse(_fehlertext(exc), status=400)
+    return _kunde_erfolg(request, lead, f'Lead mit Kunde {adresse.full_name()} verknüpft.')
 
 
 # ---------------------------------------------------------------------------

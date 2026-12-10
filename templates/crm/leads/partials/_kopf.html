@@ -25,5 +25,21 @@
             <dt class="col-sm-3 col-lg-2">Mandant</dt><dd class="col-sm-3 col-lg-2">{{ lead.mandant }}</dd>
             <dt class="col-sm-3 col-lg-2">Verantwortlicher</dt><dd class="col-sm-3 col-lg-2">{{ lead.verantwortlicher.get_full_name|default:lead.verantwortlicher.username }}</dd>
         </dl>
+        {% if lead.kunde %}
+        <p class="mt-3 mb-0">
+            <i class="bi bi-person-check"></i>
+            {% if hat_vermietung_zugriff %}
+            <a href="{% url 'vermietung:kunde_detail' lead.kunde.pk %}">Kunde: {{ lead.kunde.full_name }} (Debitor {{ lead.kunde.debitor_number }})</a>
+            {% else %}
+            Kunde: {{ lead.kunde.full_name }} (Debitor {{ lead.kunde.debitor_number }})
+            {% endif %}
+        </p>
+        {% elif lead.status == 'GEWONNEN' %}
+        <button type="button" class="btn btn-success btn-sm mt-3"
+                hx-get="{% url 'crm:lead_kunde_uebernehmen' lead.pk %}"
+                hx-target="#kunde-modal-content" hx-swap="innerHTML">
+            <i class="bi bi-person-check"></i> Als Kunden übernehmen
+        </button>
+        {% endif %}
     </div>
 </div>

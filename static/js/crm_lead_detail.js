@@ -21,3 +21,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 });
+
+// Kunde übernehmen: Modal nach dem ersten Laden des Inhalts öffnen.
+document.addEventListener('htmx:afterSwap', function (event) {
+    var ziel = event.detail.target;
+    var modalElement = document.getElementById('kunde-modal');
+    if (ziel && ziel.id === 'kunde-modal-content' && modalElement) {
+        bootstrap.Modal.getOrCreateInstance(modalElement).show();
+    }
+});
