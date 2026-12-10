@@ -23,5 +23,9 @@ urlpatterns = [
     path('leads/<int:pk>/wiedervorlagen/<int:wv_pk>/bearbeiten/', views.wiedervorlage_edit, name='wiedervorlage_edit'),
     path('leads/<int:pk>/wiedervorlagen/<int:wv_pk>/erledigt/', views.wiedervorlage_erledigt, name='wiedervorlage_erledigt'),
     path('leads/<int:pk>/wiedervorlagen/<int:wv_pk>/loeschen/', views.wiedervorlage_delete, name='wiedervorlage_delete'),
+    path('leads/<int:pk>/dokumente/hochladen/', views.lead_dokument_upload, name='lead_dokument_upload'),
+    path('leads/<int:pk>/dokumente/<int:dokument_pk>/download/', views.lead_dokument_download, name='lead_dokument_download'),
+    path('leads/<int:pk>/dokumente/<int:dokument_pk>/vorschau/', views.lead_dokument_vorschau, name='lead_dokument_vorschau'),
+    path('leads/<int:pk>/dokumente/<int:dokument_pk>/loeschen/', views.lead_dokument_delete, name='lead_dokument_delete'),
     path('wiedervorlagen/', views.wiedervorlage_list, name='wiedervorlage_list'),
 ]

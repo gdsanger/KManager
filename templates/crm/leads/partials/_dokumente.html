@@ -1,0 +1,70 @@
+<div id="dokumente-bereich">
+    {% if dokument_oob %}
+    <span id="dokument-anzahl" class="badge bg-secondary" hx-swap-oob="true">{{ dokumente|length }}</span>
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2" role="alert">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+
+    <form hx-post="{% url 'crm:lead_dokument_upload' lead.pk %}" hx-encoding="multipart/form-data"
+          hx-target="#dokumente-bereich" hx-swap="outerHTML" hx-indicator="#dokument-indicator"
+          class="card card-body mb-4" data-dokument-upload>
+        {% csrf_token %}
+        <div class="dokument-dropzone mb-3" data-dropzone>
+            <i class="bi bi-cloud-arrow-up fs-3"></i>
+            <p class="mb-2">Dateien hierher ziehen oder auswählen (PDF, Bilder, DOCX; max. 10 MB, höchstens 20 Dateien)</p>
+            {{ dokument_form.dateien }}
+        </div>
+        <div class="mb-3">
+            <label for="{{ dokument_form.beschreibung.id_for_label }}" class="form-label">{{ dokument_form.beschreibung.label }} (gilt für alle Dateien)</label>
+            {{ dokument_form.beschreibung }}
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Hochladen</button>
+            <span id="dokument-indicator" class="htmx-indicator spinner-border spinner-border-sm" role="status"></span>
+        </div>
+    </form>
+
+    {% if dokumente %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Dateiname</th>
+                    <th>Beschreibung</th>
+                    <th>Größe</th>
+                    <th>Hochgeladen</th>
+                    <th class="text-end">Aktionen</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in dokumente %}
+                <tr>
+                    <td>
+                        <i class="bi {% if d.mime_type == 'application/pdf' %}bi-file-earmark-pdf{% elif d.mime_type|slice:':6' == 'image/' %}bi-file-earmark-image{% else %}bi-file-earmark-word{% endif %}"></i>
+                        {{ d.original_filename }}
+                    </td>
+                    <td>{{ d.beschreibung|default:"–" }}</td>
+                    <td>{{ d.file_size|filesizeformat }}</td>
+                    <td>{{ d.uploaded_at|date:"d.m.Y H:i" }}{% if d.uploaded_by %} · {{ d.uploaded_by.get_full_name|default:d.uploaded_by.username }}{% endif %}</td>
+                    <td class="text-end text-nowrap">
+                        {% if d.vorschau_moeglich %}
+                        <a href="{% url 'crm:lead_dokument_vorschau' lead.pk d.pk %}" class="btn btn-sm btn-outline-secondary" title="Vorschau" target="_blank" rel="noopener"><i class="bi bi-eye"></i></a>
+                        {% endif %}
+                        <a href="{% url 'crm:lead_dokument_download' lead.pk d.pk %}" class="btn btn-sm btn-outline-secondary" title="Download"><i class="bi bi-download"></i></a>
+                        {% if d.darf_loeschen %}
+                        <button type="button" class="btn btn-sm btn-outline-danger" title="Löschen"
+                                hx-post="{% url 'crm:lead_dokument_delete' lead.pk d.pk %}" hx-target="#dokumente-bereich" hx-swap="outerHTML"
+                                hx-confirm="Dokument „{{ d.original_filename }}“ wirklich löschen?"
+                                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'><i class="bi bi-trash"></i></button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted">Noch keine Dokumente angehängt.</p>
+    {% endif %}
+</div>

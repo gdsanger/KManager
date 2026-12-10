@@ -270,3 +270,51 @@ class WiedervorlageForm(forms.ModelForm):
         if commit:
             wv.save()
         return wv
+
+
+MAX_DATEIEN_PRO_UPLOAD = 20
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """FileField, das mehrere Dateien annimmt und eine Liste zurückgibt."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', MultipleFileInput())
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            return [single_file_clean(d, initial) for d in data]
+        return [single_file_clean(data, initial)]
+
+
+class LeadDokumentUploadForm(forms.Form):
+    """Upload mehrerer Dokumente an einen Lead; Typ/Größe prüft das Dokument-Modell je Datei."""
+
+    dateien = MultipleFileField(
+        label='Dateien',
+        widget=MultipleFileInput(attrs={
+            'class': 'form-control',
+            'accept': '.pdf,.png,.jpg,.jpeg,.gif,.docx,.webp',
+        }),
+    )
+    beschreibung = forms.CharField(
+        label='Beschreibung', required=False, max_length=255,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+
+    def clean_dateien(self):
+        dateien = self.cleaned_data['dateien']
+        if len(dateien) > MAX_DATEIEN_PRO_UPLOAD:
+            raise forms.ValidationError(
+                f'Es können höchstens {MAX_DATEIEN_PRO_UPLOAD} Dateien auf einmal hochgeladen werden.'
+            )
+        return dateien
+
+    def clean_beschreibung(self):
+        return bleach.clean(self.cleaned_data.get('beschreibung', ''), tags=[], strip=True)
