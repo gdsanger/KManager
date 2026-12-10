@@ -1,5 +1,9 @@
+from datetime import timedelta
+
 from django.contrib import messages
-from django.db.models import Max
+from django.db.models import Max, Min, Q
+from django.http import HttpResponse
+from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -7,13 +11,14 @@ from django.views.decorators.http import require_POST
 from django_tables2 import RequestConfig
 
 from crm.filters import LeadFilter
-from crm.forms import CrmProduktForm, LeadForm, LeadKontaktForm
+from crm.forms import CrmProduktForm, LeadForm, LeadKontaktForm, WiedervorlageForm
 from crm.models import LEAD_STATUS, STATUS_WAHRSCHEINLICHKEIT, CrmProdukt
 from crm.permissions import (
     crm_leitung_required, crm_mandanten_fuer, crm_required, get_lead_oder_404,
     leads_sichtbar_fuer, user_is_crm_leitung,
 )
 from crm.tables import LeadTable
+from vermietung.models import Aktivitaet
 
 
 @crm_required
@@ -88,6 +93,9 @@ def produkt_delete(request, pk):
     return redirect('crm:produkt_list')
 
 
+OFFENE_WV_STATUS = ['OFFEN', 'IN_BEARBEITUNG']
+
+
 # ---------------------------------------------------------------------------
 # Leads
 # ---------------------------------------------------------------------------
@@ -101,7 +109,10 @@ def lead_list(request):
     """Lead-Liste mit Filter; Basis ist immer die Sichtbarkeit des Benutzers."""
     basis = leads_sichtbar_fuer(request.user).select_related(
         'mandant', 'verantwortlicher',
-    ).annotate(letzter_kontakt=Max('kontakte__datum'))
+    ).annotate(
+        letzter_kontakt=Max('kontakte__datum'),
+        naechste_wiedervorlage=Min('wiedervorlagen__faellig_am', filter=Q(wiedervorlagen__status__in=OFFENE_WV_STATUS)),
+    )
     filterset = LeadFilter(request.GET, queryset=basis, request=request)
     table = LeadTable(
         filterset.qs, zeige_verantwortlichen=user_is_crm_leitung(request.user),
@@ -153,6 +164,7 @@ def lead_detail(request, pk):
         'aktiver_tab': 'uebersicht',
         'darf_loeschen': _darf_loeschen(request.user, lead),
         **_kontakt_context(request.user, lead),
+        **_wiedervorlage_context(lead),
     })
 
 
@@ -265,3 +277,128 @@ def lead_kontakt_delete(request, pk, kontakt_pk):
     lead, kontakt = _lead_und_kontakt(request, pk, kontakt_pk)
     kontakt.delete()
     return _render_kontaktverlauf(request, lead)
+
+
+# ---------------------------------------------------------------------------
+# Wiedervorlagen (vermietung.Aktivitaet mit Lead-Kontext)
+# ---------------------------------------------------------------------------
+
+def _markiere_faelligkeit(wiedervorlagen):
+    heute = timezone.localdate()
+    for wv in wiedervorlagen:
+        offen = wv.status in OFFENE_WV_STATUS
+        wv.ueberfaellig = offen and wv.faellig_am is not None and wv.faellig_am < heute
+        wv.heute_faellig = offen and wv.faellig_am == heute
+    return wiedervorlagen
+
+
+def _wiedervorlage_context(lead, form=None, bearbeiten=None, oob=False):
+    alle = list(lead.wiedervorlagen.select_related('assigned_user').order_by('faellig_am', 'pk'))
+    _markiere_faelligkeit(alle)
+    offene = [wv for wv in alle if wv.status in OFFENE_WV_STATUS]
+    abgeschlossen = [wv for wv in alle if wv.status not in OFFENE_WV_STATUS]
+    return {
+        'lead': lead,
+        'wv_offene': offene,
+        'wv_abgeschlossen': abgeschlossen,
+        'wv_form': form,
+        'wv_bearbeiten': bearbeiten,
+        'wv_oob': oob,
+    }
+
+
+def _render_wiedervorlagen(request, lead, **kwargs):
+    return render(
+        request, 'crm/leads/partials/_wiedervorlagen.html',
+        _wiedervorlage_context(lead, oob=True, **kwargs),
+    )
+
+
+def _lead_und_wiedervorlage(request, pk, wv_pk):
+    lead = get_lead_oder_404(request.user, pk)
+    return lead, get_object_or_404(lead.wiedervorlagen, pk=wv_pk)
+
+
+@crm_required
+def wiedervorlage_create(request, pk):
+    lead = get_lead_oder_404(request.user, pk)
+    if request.method == 'POST':
+        form = WiedervorlageForm(request.POST, lead=lead, user=request.user)
+        if form.is_valid():
+            form.save()
+            return _render_wiedervorlagen(request, lead)
+    else:
+        form = WiedervorlageForm(lead=lead, user=request.user)
+    return _render_wiedervorlagen(request, lead, form=form)
+
+
+@crm_required
+def wiedervorlage_edit(request, pk, wv_pk):
+    lead, wv = _lead_und_wiedervorlage(request, pk, wv_pk)
+    if request.method == 'POST':
+        form = WiedervorlageForm(request.POST, instance=wv, lead=lead, user=request.user)
+        if form.is_valid():
+            form.save()
+            return _render_wiedervorlagen(request, lead)
+    else:
+        form = WiedervorlageForm(instance=wv, lead=lead, user=request.user)
+    return _render_wiedervorlagen(request, lead, form=form, bearbeiten=wv)
+
+
+@crm_required
+@require_POST
+def wiedervorlage_erledigt(request, pk, wv_pk):
+    lead, wv = _lead_und_wiedervorlage(request, pk, wv_pk)
+    wv.status = 'ERLEDIGT'
+    wv.save()
+    if request.POST.get('von') == 'liste':
+        # "Meine Wiedervorlagen": Zeile wird per HTMX entfernt.
+        return HttpResponse('')
+    return _render_wiedervorlagen(request, lead)
+
+
+@crm_required
+@require_POST
+def wiedervorlage_delete(request, pk, wv_pk):
+    lead, wv = _lead_und_wiedervorlage(request, pk, wv_pk)
+    wv.delete()
+    return _render_wiedervorlagen(request, lead)
+
+
+@crm_required
+def wiedervorlage_list(request):
+    """Offene Wiedervorlagen des Benutzers, gruppiert nach Fälligkeit."""
+    ist_leitung = user_is_crm_leitung(request.user)
+    alle_benutzer = ist_leitung and request.GET.get('zustaendig') == 'alle'
+    wiedervorlagen = Aktivitaet.objects.filter(
+        lead__in=leads_sichtbar_fuer(request.user),
+        status__in=OFFENE_WV_STATUS,
+    ).select_related('lead', 'lead__mandant', 'assigned_user').order_by('faellig_am', 'pk')
+    if not alle_benutzer:
+        wiedervorlagen = wiedervorlagen.filter(assigned_user=request.user)
+
+    heute = timezone.localdate()
+    bis = heute + timedelta(days=7)
+    gruppen = [
+        {'titel': 'Überfällig', 'klasse': 'text-danger', 'eintraege': []},
+        {'titel': 'Heute', 'klasse': 'text-warning', 'eintraege': []},
+        {'titel': 'Nächste 7 Tage', 'klasse': '', 'eintraege': []},
+        {'titel': 'Später', 'klasse': 'text-muted', 'eintraege': []},
+    ]
+    for wv in wiedervorlagen:
+        if wv.faellig_am is None or wv.faellig_am > bis:
+            index = 3
+        elif wv.faellig_am < heute:
+            index = 0
+        elif wv.faellig_am == heute:
+            index = 1
+        else:
+            index = 2
+        gruppen[index]['eintraege'].append(wv)
+
+    return render(request, 'crm/wiedervorlagen/list.html', {
+        'gruppen': gruppen,
+        'gesamt': sum(len(g['eintraege']) for g in gruppen),
+        'ist_leitung': ist_leitung,
+        'alle_benutzer': alle_benutzer,
+    })

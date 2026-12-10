@@ -2254,6 +2254,16 @@ class Aktivitaet(models.Model):
         help_text="Benutzer, der diese Aktivität erstellt hat"
     )
     
+    # CRM context: Wiedervorlage an einem Lead
+    lead = models.ForeignKey(
+        'crm.Lead',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='wiedervorlagen',
+        verbose_name='Lead'
+    )
+
     # Series/recurring activity fields
     ist_serie = models.BooleanField(
         default=False,
@@ -2308,6 +2318,7 @@ class Aktivitaet(models.Model):
             models.Index(fields=['status']),
             models.Index(fields=['faellig_am']),
             models.Index(fields=['assigned_user']),
+            models.Index(fields=['lead']),
             models.Index(fields=['assigned_supplier']),
             models.Index(fields=['ersteller']),
             models.Index(fields=['ist_serie']),
@@ -2421,6 +2432,8 @@ class Aktivitaet(models.Model):
     
     def get_context_display(self):
         """Get a display string for the linked context."""
+        if self.lead_id:
+            return f"Lead: {self.lead}"
         if self.mietobjekt:
             return f"Mietobjekt: {self.mietobjekt}"
         elif self.vertrag:
@@ -2428,6 +2441,13 @@ class Aktivitaet(models.Model):
         elif self.kunde:
             return f"Kunde: {self.kunde}"
         return "Kein Kontext"
+
+    def get_bearbeiten_url(self):
+        """URL zum Bearbeiten: Lead-Detailseite bei CRM-Wiedervorlagen, sonst Aktivitäts-Edit."""
+        from django.urls import reverse
+        if self.lead_id:
+            return reverse('crm:lead_detail', kwargs={'pk': self.lead_id}) + '#wiedervorlagen'
+        return reverse('vermietung:aktivitaet_edit', kwargs={'pk': self.pk})
 
 
 # Dangerous/executable file extensions to block for attachments

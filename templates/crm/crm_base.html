@@ -45,6 +45,11 @@
                                 <i class="bi bi-plus-lg"></i> <span class="sidebar-text">Neuer Lead</span>
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link {% if request.resolver_match.url_name == 'wiedervorlage_list' %}active{% endif %}" href="{% url 'crm:wiedervorlage_list' %}">
+                                <i class="bi bi-alarm"></i> <span class="sidebar-text">Wiedervorlagen</span>
+                            </a>
+                        </li>
                         {% if crm_leitung %}
                         <li class="nav-item">
                             <a class="nav-link {% if request.resolver_match.url_name|slice:':7' == 'produkt' %}active{% endif %}" href="{% url 'crm:produkt_list' %}">

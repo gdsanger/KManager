@@ -1,0 +1,22 @@
+<div class="d-flex justify-content-between">
+    <div>
+        <strong>{{ wv.titel }}</strong>
+        <span class="badge {% if wv.ueberfaellig %}bg-danger{% elif wv.heute_faellig %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ wv.faellig_am|date:"d.m.Y" }}{% if wv.ueberfaellig %} · überfällig{% elif wv.heute_faellig %} · heute{% endif %}</span>
+        {% if abgeschlossen %}<span class="badge bg-secondary">{{ wv.get_status_display }}</span>{% endif %}
+        <div class="small text-muted">{{ wv.get_prioritaet_display }}{% if wv.assigned_user %} · {{ wv.assigned_user.get_full_name|default:wv.assigned_user.username }}{% endif %}</div>
+    </div>
+    <div class="text-nowrap">
+        {% if not abgeschlossen %}
+        <button type="button" class="btn btn-sm btn-outline-success" title="Erledigt"
+                hx-post="{% url 'crm:wiedervorlage_erledigt' lead.pk wv.pk %}" hx-target="#wiedervorlagen" hx-swap="outerHTML"
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'><i class="bi bi-check-lg"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Bearbeiten"
+                hx-get="{% url 'crm:wiedervorlage_edit' lead.pk wv.pk %}" hx-target="#wiedervorlagen" hx-swap="outerHTML"><i class="bi bi-pencil"></i></button>
+        {% endif %}
+        <button type="button" class="btn btn-sm btn-outline-danger" title="Löschen"
+                hx-post="{% url 'crm:wiedervorlage_delete' lead.pk wv.pk %}" hx-target="#wiedervorlagen" hx-swap="outerHTML"
+                hx-confirm="Wiedervorlage wirklich löschen?"
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'><i class="bi bi-trash"></i></button>
+    </div>
+</div>
+{% if wv.beschreibung %}<p class="mb-0 mt-1">{{ wv.beschreibung|linebreaksbr }}</p>{% endif %}

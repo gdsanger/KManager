@@ -1,6 +1,9 @@
+import bleach
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+
+from vermietung.models import Aktivitaet
 
 from crm.models import STATUS_WAHRSCHEINLICHKEIT, CrmProdukt, Lead, LeadKontakt
 from crm.permissions import (
@@ -200,3 +203,70 @@ class LeadKontaktForm(forms.ModelForm):
             from django.utils import timezone
             wert = self.instance.datum if self.instance.pk else timezone.now()
             self.initial['datum'] = timezone.localtime(wert).strftime('%Y-%m-%dT%H:%M')
+
+
+class WiedervorlageForm(forms.ModelForm):
+    """
+    Wiedervorlage an einem Lead (technisch eine ``vermietung.Aktivitaet`` mit Lead-Kontext).
+
+    Normale CRM-Benutzer können nur sich selbst zuweisen (Feld entfällt, serverseitig
+    erzwungen); CRM-Leitung wählt aus den CRM-Benutzern des Lead-Mandanten.
+    """
+
+    faellig_am = forms.DateField(
+        label='Fällig am',
+        required=True,
+        widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+    )
+
+    class Meta:
+        model = Aktivitaet
+        fields = ['titel', 'faellig_am', 'beschreibung', 'prioritaet', 'assigned_user']
+        widgets = {'beschreibung': forms.Textarea(attrs={'rows': 3})}
+
+    def __init__(self, *args, lead, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lead = lead
+        self.user = user
+        self.ist_leitung = user_is_crm_leitung(user)
+
+        if self.ist_leitung:
+            filt = Q(pk__in=crm_benutzer_fuer_mandant(lead.mandant).values('pk'))
+            if self.instance.pk and self.instance.assigned_user_id:
+                filt |= Q(pk=self.instance.assigned_user_id)
+            self.fields['assigned_user'].queryset = get_user_model().objects.filter(filt).order_by('username')
+            self.fields['assigned_user'].required = False
+            self.fields['assigned_user'].empty_label = None
+            if not self.instance.pk:
+                self.fields['assigned_user'].initial = lead.verantwortlicher_id or user.pk
+        else:
+            del self.fields['assigned_user']
+
+        for feld in self.fields.values():
+            feld.widget.attrs.setdefault(
+                'class', 'form-select' if isinstance(feld.widget, forms.Select) else 'form-control',
+            )
+
+        # CRM-Kontext serverseitig festlegen (nie aus Benutzereingaben).
+        self.instance.lead = lead
+
+    def clean_beschreibung(self):
+        return bleach.clean(self.cleaned_data.get('beschreibung', ''), tags=[], strip=True)
+
+    def save(self, commit=True):
+        wv = super().save(commit=False)
+        wv.lead = self.lead
+        wv.privat = False
+        wv.ist_serie = False
+        wv.mietobjekt = wv.vertrag = wv.kunde = wv.assigned_supplier = wv.bereich = None
+        if not wv.pk:
+            wv.ersteller = self.user
+        if not self.ist_leitung:
+            # Normale Benutzer: Neuanlage immer auf sich selbst, Bearbeitung ändert die Zuweisung nicht.
+            if not wv.pk:
+                wv.assigned_user = self.user
+        elif not wv.assigned_user_id:
+            wv.assigned_user = self.lead.verantwortlicher or self.user
+        if commit:
+            wv.save()
+        return wv
