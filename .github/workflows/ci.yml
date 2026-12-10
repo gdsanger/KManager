@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Keine echten Secrets nötig: test_settings nutzt in-memory SQLite.
+  DJANGO_SETTINGS_MODULE: test_settings
+  SECRET_KEY: ci-only-not-secret
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  checks:
+    name: Django-Checks & Migrationen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"  # .python-version pinnt 3.12.8, das es für aktuelle Runner nicht gibt
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Systempakete (python-magic, WeasyPrint)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmagic1 libpango-1.0-0 libpangoft2-1.0-0
+
+      - name: Abhängigkeiten installieren
+        run: pip install -r requirements.txt
+
+      - name: manage.py check
+        run: python manage.py check
+
+      - name: Fehlende Migrationen prüfen
+        run: python manage.py makemigrations --check --dry-run
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"  # .python-version pinnt 3.12.8, das es für aktuelle Runner nicht gibt
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Systempakete (python-magic, WeasyPrint)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmagic1 libpango-1.0-0 libpangoft2-1.0-0
+
+      - name: Abhängigkeiten installieren
+        # tblib: lesbare Tracebacks bei parallelen Testläufen
+        run: pip install -r requirements.txt tblib
+
+      - name: Tests ausführen
+        # Apps explizit angeben: Root-Skripte wie test_local.py sind keine
+        # Unit-Tests, und vermietung/ (ohne __init__.py) würde sonst nicht
+        # gefunden. Bekannte Fehlschläge: .github/ci-known-failures.txt
+        run: >
+          python manage.py test
+          core vermietung auftragsverwaltung finanzen lieferantenwesen
+          --testrunner=kmanager.ci_test_runner.KnownFailuresRunner
+          --parallel auto
+          --noinput
