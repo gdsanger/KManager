@@ -8,6 +8,7 @@ from core.models import (
     Adresse, AdresseKontakt, SmtpSettings, MailTemplate, Mandant, PaymentTerm, TaxRate, Kostenart,
     AIProvider, AIModel, AIJobsHistory, ReportDocument, Item, ItemGroup, Activity, Unit
 )
+from crm.models import CrmBenutzerprofil
 from core.mailing.service import send_mail, MailServiceError
 import secrets
 import string
@@ -304,10 +305,18 @@ class ItemGroupAdmin(admin.ModelAdmin):
         return True
 
 
+class CrmBenutzerprofilInline(admin.StackedInline):
+    """CRM-Mandantenzuweisung direkt am Benutzer"""
+    model = CrmBenutzerprofil
+    can_delete = False
+    filter_horizontal = ['mandanten']
+
+
 # Custom User Admin with password reset action
 class CustomUserAdmin(BaseUserAdmin):
     """Custom User Admin with password reset functionality"""
-    
+
+    inlines = [CrmBenutzerprofilInline]
     actions = ['reset_user_password']
     
     def reset_user_password(self, request, queryset):

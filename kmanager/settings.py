@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     'auftragsverwaltung.apps.AuftragsverwaltungConfig',
     'finanzen.apps.FinanzenConfig',
     'lieferantenwesen.apps.LieferantenwesenConfig',
+    'crm.apps.CrmConfig',
 ]
 
 MIDDLEWARE = [
@@ -70,6 +71,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'crm.middleware.NurCrmZugriffMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -88,6 +90,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.media',
+                'crm.context_processors.crm_navigation',
             ],
         },
     },
