@@ -40,6 +40,13 @@
             <i class="bi bi-tag"></i> {{ aktivitaet.bereich.name }}
         </span>
         {% endif %}
+        
+        <!-- Mandant Badge -->
+        {% if aktivitaet.mandant %}
+        <span class="badge bg-secondary mandant-badge" title="Mandant: {{ aktivitaet.mandant.name }}">
+            <i class="bi bi-building"></i> {{ aktivitaet.mandant.name }}
+        </span>
+        {% endif %}
     </div>
     
     <div class="kanban-card-meta">

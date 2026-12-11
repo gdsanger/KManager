@@ -198,6 +198,21 @@
                                         <div class="form-text">{{ form.bereich.help_text }}</div>
                                         {% endif %}
                                     </div>
+
+                                    <div class="mb-0 mt-3">
+                                        <label for="{{ form.mandant.id_for_label }}" class="form-label">
+                                            {{ form.mandant.label }}
+                                        </label>
+                                        {{ form.mandant }}
+                                        {% if form.mandant.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {{ form.mandant.errors }}
+                                        </div>
+                                        {% endif %}
+                                        {% if form.mandant.help_text %}
+                                        <div class="form-text">{{ form.mandant.help_text }}</div>
+                                        {% endif %}
+                                    </div>
                                 </div>
                             </div>
                              {% if not is_create %}
