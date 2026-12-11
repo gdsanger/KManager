@@ -2141,6 +2141,8 @@ class Aktivitaet(models.Model):
     - Kunde (customer address)
     - Can have none, one, or multiple contexts
     
+    Mandant (optional): taken from Vertrag/MietObjekt on save if not set.
+    
     Assignment is flexible and optional:
     - Can be assigned to internal user (assigned_user)
     - Can be assigned to external supplier (assigned_supplier)
@@ -2207,6 +2209,16 @@ class Aktivitaet(models.Model):
         related_name='aktivitaeten',
         verbose_name="Bereich",
         help_text="Optional: Kategorie/Bereich dieser Aktivität"
+    )
+    
+    mandant = models.ForeignKey(
+        Mandant,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='aktivitaeten',
+        verbose_name="Mandant",
+        help_text="Mandant, dem diese Aktivität zugeordnet ist",
     )
     
     # Context fields (all optional)
@@ -2342,6 +2354,7 @@ class Aktivitaet(models.Model):
             models.Index(fields=['serien_id']),
             models.Index(fields=['reminder_sent_at']),
             models.Index(fields=['bereich']),
+            models.Index(fields=['mandant']),
             models.Index(fields=['privat']),
         ]
     
@@ -2401,6 +2414,13 @@ class Aktivitaet(models.Model):
             if old_instance and old_instance.status != 'ERLEDIGT' and self.status == 'ERLEDIGT':
                 status_changed_to_erledigt = True
         
+        # Take over Mandant from context if not set (never overwrite)
+        if not self.mandant_id:
+            if self.vertrag_id and self.vertrag.mandant_id:
+                self.mandant_id = self.vertrag.mandant_id
+            elif self.mietobjekt_id and self.mietobjekt.mandant_id:
+                self.mandant_id = self.mietobjekt.mandant_id
+        
         self.full_clean()
         super().save(*args, **kwargs)
         
@@ -2436,6 +2456,7 @@ class Aktivitaet(models.Model):
             mietobjekt=self.mietobjekt,
             vertrag=self.vertrag,
             kunde=self.kunde,
+            mandant=self.mandant,
             assigned_user=self.assigned_user,
             assigned_supplier=self.assigned_supplier,
             ersteller=self.ersteller,
