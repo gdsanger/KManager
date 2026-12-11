@@ -30,6 +30,7 @@ from .services import (
 )
 from .utils import render_rich_text, sanitize_html
 from .printing import SalesDocumentInvoiceContextBuilder
+from core.http_errors import json_server_error
 from core.models import Mandant, Adresse, Item, PaymentTerm, TaxRate, Kostenart, Unit, Projekt
 from core.services.activity_stream import ActivityStreamService
 from core.printing import PdfRenderService, get_static_base_url
@@ -928,8 +929,8 @@ def ajax_calculate_payment_term(request):
             'due_date_formatted': due_date.strftime('%d.%m.%Y'),
             'payment_term_text': payment_term_text,
         })
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler bei der Berechnung des Fälligkeitsdatums.')
 
 
 @login_required
@@ -986,8 +987,8 @@ def ajax_search_articles(request):
             })
         
         return JsonResponse({'articles': results})
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler bei der Artikelsuche.')
 
 
 @login_required
@@ -1031,8 +1032,8 @@ def ajax_search_customers(request):
             })
 
         return JsonResponse({'customers': results})
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler bei der Kundensuche.')
 
 
 @login_required
@@ -1380,15 +1381,15 @@ def ajax_update_line(request, doc_key, pk, line_id):
                 recognized_keys.add('quantity')
                 try:
                     line.quantity = normalize_decimal_input(data['quantity'])
-                except (ValueError, TypeError) as e:
-                    raise ValueError(f'Ungültige Menge: {e}')
+                except (ValueError, TypeError):
+                    raise ValueError('Ungültige Menge.')
                 touched_fields.add('quantity')
             if 'unit_price_net' in data:
                 recognized_keys.add('unit_price_net')
                 try:
                     line.unit_price_net = normalize_decimal_input(data['unit_price_net'])
-                except (ValueError, TypeError) as e:
-                    raise ValueError(f'Ungültiger Netto-Stückpreis: {e}')
+                except (ValueError, TypeError):
+                    raise ValueError('Ungültiger Netto-Stückpreis.')
                 touched_fields.add('unit_price_net')
             if 'short_text_1' in data:
                 recognized_keys.add('short_text_1')
@@ -1603,8 +1604,8 @@ def ajax_delete_line(request, doc_key, pk, line_id):
                 'total_net_before_discount': str(document.total_net_before_discount),
             }
         })
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler beim Löschen der Position.')
 
 
 @login_required
@@ -1640,8 +1641,8 @@ def ajax_get_kostenart2_options(request):
             ]
         
         return JsonResponse({'kostenarten': results})
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler beim Laden der Kostenarten.')
 
 
 @login_required
@@ -2054,8 +2055,8 @@ def ajax_contract_add_line(request, pk):
         # Parse and normalize decimal fields with error handling
         try:
             quantity = normalize_decimal_input(data.get('quantity', '1.0'))
-        except (ValueError, TypeError) as e:
-            return JsonResponse({'error': f'Ungültige Menge: {str(e)}'}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({'error': 'Ungültige Menge.'}, status=400)
         
         unit_price_net = data.get('unit_price_net')
         
@@ -2124,8 +2125,8 @@ def ajax_contract_add_line(request, pk):
                 unit_price_net_decimal = unit_price_net
             else:
                 unit_price_net_decimal = normalize_decimal_input(unit_price_net)
-        except (ValueError, TypeError) as e:
-            return JsonResponse({'error': f'Ungültiger Netto-Stückpreis: {str(e)}'}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({'error': 'Ungültiger Netto-Stückpreis.'}, status=400)
         
         # Get tax rate
         tax_rate = get_object_or_404(TaxRate, pk=tax_rate_id)
@@ -2198,9 +2199,9 @@ def ajax_contract_add_line(request, pk):
     except ValueError as e:
         # Validation errors should return 400
         return JsonResponse({'error': str(e)}, status=400)
-    except Exception as e:
+    except Exception:
         # Unexpected errors return 500
-        return JsonResponse({'error': str(e)}, status=500)
+        return json_server_error(logger, 'Fehler beim Hinzufügen der Position.')
 
 
 @login_required
@@ -2236,14 +2237,14 @@ def ajax_contract_update_line(request, pk, line_id):
         if 'quantity' in data:
             try:
                 line.quantity = normalize_decimal_input(data['quantity'])
-            except (ValueError, TypeError) as e:
-                return JsonResponse({'error': f'Ungültige Menge: {str(e)}'}, status=400)
+            except (ValueError, TypeError):
+                return JsonResponse({'error': 'Ungültige Menge.'}, status=400)
         
         if 'unit_price_net' in data:
             try:
                 line.unit_price_net = normalize_decimal_input(data['unit_price_net'])
-            except (ValueError, TypeError) as e:
-                return JsonResponse({'error': f'Ungültiger Netto-Stückpreis: {str(e)}'}, status=400)
+            except (ValueError, TypeError):
+                return JsonResponse({'error': 'Ungültiger Netto-Stückpreis.'}, status=400)
         
         if 'short_text_1' in data:
             line.short_text_1 = data['short_text_1']
@@ -2316,9 +2317,9 @@ def ajax_contract_update_line(request, pk, line_id):
     except ValueError as e:
         # Validation errors should return 400
         return JsonResponse({'error': str(e)}, status=400)
-    except Exception as e:
+    except Exception:
         # Unexpected errors return 500
-        return JsonResponse({'error': str(e)}, status=500)
+        return json_server_error(logger, 'Fehler beim Aktualisieren der Position.')
 
 
 @login_required
@@ -2356,8 +2357,8 @@ def ajax_contract_delete_line(request, pk, line_id):
             'success': True,
             'preview_totals': preview_totals,
         })
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler beim Löschen der Position.')
 
 
 @login_required
@@ -2409,8 +2410,8 @@ def ajax_contract_calculate_next_run_date(request, pk):
             'success': True,
             'next_run_date': next_run_date.strftime('%Y-%m-%d'),
         })
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler bei der Berechnung des nächsten Ausführungsdatums.')
 
 
 def _calculate_contract_preview_totals(contract):
@@ -3199,12 +3200,12 @@ def invoice_finalize(request, pk):
             'error': str(e)
         }, status=400)
 
-    except Exception as e:
-        logger.error(f"Unexpected error during invoice finalization: {str(e)}", exc_info=True)
-        return JsonResponse({
-            'success': False,
-            'error': f'Fehler beim Finalisieren: {str(e)}'
-        }, status=500)
+    except Exception:
+        return json_server_error(
+            logger,
+            'Fehler beim Finalisieren. Bitte erneut versuchen oder Administrator informieren.',
+            extra_keys={'success': False},
+        )
 
 
 def _payment_redirect(request, document):
@@ -3426,12 +3427,12 @@ def invoice_send_email(request, pk):
             'error': str(e)
         }, status=400)
 
-    except Exception as e:
-        logger.error(f"Unexpected error during invoice email: {str(e)}", exc_info=True)
-        return JsonResponse({
-            'success': False,
-            'error': f'Fehler beim Versenden: {str(e)}'
-        }, status=500)
+    except Exception:
+        return json_server_error(
+            logger,
+            'Fehler beim Versenden. Bitte erneut versuchen oder Administrator informieren.',
+            extra_keys={'success': False},
+        )
 
 
 @login_required
@@ -3519,12 +3520,12 @@ def invoice_print_internal(request, pk):
 
         return response
 
-    except Exception as e:
-        logger.error(f"Unexpected error during invoice print: {str(e)}", exc_info=True)
-        return JsonResponse({
-            'success': False,
-            'error': f'Fehler beim Drucken: {str(e)}'
-        }, status=500)
+    except Exception:
+        return json_server_error(
+            logger,
+            'Fehler beim Drucken. Bitte erneut versuchen oder Administrator informieren.',
+            extra_keys={'success': False},
+        )
 
 
 @login_required
@@ -3796,11 +3797,11 @@ def timeentry_create(request):
             )
             
             return redirect('auftragsverwaltung:timeentry_detail', pk=timeentry.pk)
-        except Exception as e:
-            logger.error(f"Error creating time entry: {str(e)}")
+        except Exception:
+            logger.exception("Error creating time entry")
             # Re-render form with error
             context = {
-                'error': str(e),
+                'error': 'Fehler beim Speichern der Zeitbuchung.',
                 'timeentry': timeentry,
                 'is_create': True,
                 **get_timeentry_form_choices(timeentry.projekt_id),
@@ -3906,11 +3907,11 @@ def timeentry_update(request, pk):
             )
             
             return redirect('auftragsverwaltung:timeentry_detail', pk=timeentry.pk)
-        except Exception as e:
-            logger.error(f"Error updating time entry: {str(e)}")
+        except Exception:
+            logger.exception("Error updating time entry")
             # Re-render form with error
             context = {
-                'error': str(e),
+                'error': 'Fehler beim Speichern der Zeitbuchung.',
                 'timeentry': timeentry,
                 'is_create': False,
                 **get_timeentry_form_choices(timeentry.projekt_id),

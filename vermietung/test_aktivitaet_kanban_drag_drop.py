@@ -304,3 +304,18 @@ class AktivitaetKanbanDragDropTest(TestCase):
         self.assertContains(response, 'Tipp:')
         self.assertContains(response, 'Drag &amp; Drop')
         self.assertContains(response, 'Aufgaben können per Drag &amp; Drop')
+
+
+class AktivitaetUpdateStatusNoLeakTest(TestCase):
+    """Unerwartete Fehler dürfen keine Details an den Browser geben."""
+
+    def test_unexpected_error_hides_details(self):
+        from unittest.mock import patch
+        user = User.objects.create_user(username='leakuser', password='pw', is_staff=True)
+        self.client.login(username='leakuser', password='pw')
+        aktivitaet = Aktivitaet.objects.create(titel='T', status='OFFEN', ersteller=user)
+        url = reverse('vermietung:aktivitaet_update_status', kwargs={'pk': aktivitaet.pk})
+        with patch.object(Aktivitaet, 'save', side_effect=RuntimeError('geheimes-detail')):
+            response = self.client.post(url, {'status': 'IN_BEARBEITUNG'})
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn('geheimes-detail', response.content.decode())

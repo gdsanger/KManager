@@ -29,6 +29,7 @@ from .forms import (
 )
 from auftragsverwaltung.models import SalesDocument
 from finanzen.services.partner_stats import customer_stats, supplier_stats
+from core.http_errors import json_server_error
 from core.mailing.service import send_mail, MailServiceError
 from .permissions import vermietung_required
 from core.services.ai.invoice_extraction import InvoiceExtractionService
@@ -2773,12 +2774,12 @@ def aktivitaet_attachment_upload_api(request, pk):
             'success': False,
             'error': error_message
         }, status=400)
-    except Exception as e:
-        logger.error(f'Error uploading attachment via API: {str(e)}')
-        return JsonResponse({
-            'success': False,
-            'error': f'Fehler beim Hochladen: {str(e)}'
-        }, status=500)
+    except Exception:
+        return json_server_error(
+            logger,
+            'Fehler beim Hochladen. Bitte erneut versuchen oder Administrator informieren.',
+            extra_keys={'success': False},
+        )
 
 
 @vermietung_required
@@ -2896,14 +2897,15 @@ def mietobjekt_assign_child(request, parent_pk):
         except ValidationError as e:
             return JsonResponse({
                 'success': False,
-                'error': str(e)
+                'error': '; '.join(e.messages)
             }, status=400)
             
-    except Exception as e:
-        return JsonResponse({
-            'success': False,
-            'error': f'Unerwarteter Fehler: {str(e)}'
-        }, status=500)
+    except Exception:
+        return json_server_error(
+            logger,
+            'Unerwarteter Fehler beim Zuweisen. Bitte erneut versuchen oder Administrator informieren.',
+            extra_keys={'success': False},
+        )
 
 
 # Aktivitaet (Activity/Task) Views
@@ -3653,8 +3655,8 @@ def aktivitaet_update_status(request, pk):
             'success': True,
             'message': f'Status wurde auf "{aktivitaet.get_status_display()}" geändert.'
         })
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+    except Exception:
+        return json_server_error(logger, 'Fehler beim Ändern des Status.')
 
 
 # =============================================================================
