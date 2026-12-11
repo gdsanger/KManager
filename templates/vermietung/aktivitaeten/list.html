@@ -84,6 +84,7 @@
                         <th>Status</th>
                         <th>Priorität</th>
                         <th>Bereich</th>
+                        <th>Mandant</th>
                         <th>Fällig am</th>
                         <th>Kontext</th>
                         {% if view_type == 'created' %}
@@ -137,6 +138,13 @@
                             </span>
                             {% else %}
                             <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if aktivitaet.mandant %}
+                            {{ aktivitaet.mandant.name }}
+                            {% else %}
+                            <span class="text-muted">–</span>
                             {% endif %}
                         </td>
                         <td>
@@ -206,7 +214,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted">
+                        <td colspan="8" class="text-center text-muted">
                             Keine Aktivitäten gefunden
                         </td>
                     </tr>

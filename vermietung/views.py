@@ -79,6 +79,10 @@ def _get_mandant_for_aktivitaet(aktivitaet):
     Returns:
         Mandant instance or None if no mandant can be determined
     """
+    # Explicitly assigned mandant takes precedence
+    if aktivitaet.mandant:
+        return aktivitaet.mandant
+    
     # Try to get mandant from vertrag
     if aktivitaet.vertrag and aktivitaet.vertrag.mandant:
         return aktivitaet.vertrag.mandant

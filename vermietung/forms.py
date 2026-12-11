@@ -1048,6 +1048,7 @@ class AktivitaetForm(forms.ModelForm):
             'prioritaet',
             'faellig_am',
             'bereich',
+            'mandant',
             'assigned_user',
             'assigned_supplier',
             'cc_users',
@@ -1066,6 +1067,7 @@ class AktivitaetForm(forms.ModelForm):
             'prioritaet': forms.Select(attrs={'class': 'form-select'}),
             'faellig_am': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'bereich': forms.Select(attrs={'class': 'form-select', 'id': 'id_bereich'}),
+            'mandant': forms.Select(attrs={'class': 'form-select', 'id': 'id_mandant'}),
             'assigned_user': forms.Select(attrs={'class': 'form-select'}),
             'assigned_supplier': forms.Select(attrs={'class': 'form-select'}),
             'cc_users': forms.SelectMultiple(attrs={'class': 'form-select', 'size': '5'}),
@@ -1084,6 +1086,7 @@ class AktivitaetForm(forms.ModelForm):
             'prioritaet': 'Priorität *',
             'faellig_am': 'Fällig am',
             'bereich': 'Bereich',
+            'mandant': 'Mandant',
             'assigned_user': 'Interner Verantwortlicher',
             'assigned_supplier': 'Lieferant',
             'cc_users': 'Zur Kontrolle informieren',
@@ -1097,6 +1100,7 @@ class AktivitaetForm(forms.ModelForm):
         }
         help_texts = {
             'bereich': 'Optional: Kategorie zur Organisation der Aktivität (z.B. "Finanzen", "Sport", "Privat")',
+            'mandant': 'Mandant, dem die Aktivität zugeordnet ist',
             'assigned_user': 'Optional: Interner Benutzer, der für diese Aktivität verantwortlich ist',
             'assigned_supplier': 'Optional: Externer Lieferant, dem die Aktivität zugewiesen ist',
             'cc_users': 'Optional: Weitere Benutzer zur Information/Kontrolle (erhalten Benachrichtigungen bei Erstellung, Änderung der CC-Liste und Abschluss)',
@@ -1160,6 +1164,28 @@ class AktivitaetForm(forms.ModelForm):
         # Configure bereich field - make it optional
         self.fields['bereich'].queryset = AktivitaetsBereich.objects.all().order_by('name')
         self.fields['bereich'].required = False
+        
+        # Configure mandant field - optional, pre-filled for new activities
+        self.fields['mandant'].queryset = Mandant.objects.all().order_by('name')
+        self.fields['mandant'].required = False
+        if not self.instance.pk:
+            initial_mandant_id = None
+            if self.context_type == 'vertrag' and self.context_id:
+                initial_mandant_id = Vertrag.objects.filter(
+                    pk=self.context_id
+                ).values_list('mandant_id', flat=True).first()
+            elif self.context_type == 'mietobjekt' and self.context_id:
+                initial_mandant_id = MietObjekt.objects.filter(
+                    pk=self.context_id
+                ).values_list('mandant_id', flat=True).first()
+            if not initial_mandant_id:
+                mandant_ids = list(Mandant.objects.values_list('pk', flat=True)[:2])
+                if len(mandant_ids) == 1:
+                    initial_mandant_id = mandant_ids[0]
+            if initial_mandant_id:
+                # self.initial (from the instance) takes precedence over field.initial
+                self.initial['mandant'] = initial_mandant_id
+                self.fields['mandant'].initial = initial_mandant_id
         
         # Make intervall_monate optional initially
         self.fields['intervall_monate'].required = False

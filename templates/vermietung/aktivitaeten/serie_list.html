@@ -84,6 +84,7 @@
                         <th>Status</th>
                         <th>Priorität</th>
                         <th>Bereich</th>
+                        <th>Mandant</th>
                         <th>Intervall</th>
                         <th>Fällig am</th>
                         <th>Kontext</th>
@@ -132,6 +133,13 @@
                             </span>
                             {% else %}
                             <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if aktivitaet.mandant %}
+                            {{ aktivitaet.mandant.name }}
+                            {% else %}
+                            <span class="text-muted">–</span>
                             {% endif %}
                         </td>
                         <td>
@@ -191,7 +199,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" class="text-center text-muted">
+                        <td colspan="10" class="text-center text-muted">
                             Keine Serien-Aktivitäten gefunden
                         </td>
                     </tr>
