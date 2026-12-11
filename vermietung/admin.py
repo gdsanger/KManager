@@ -808,6 +808,7 @@ class AktivitaetAdmin(admin.ModelAdmin):
         'titel',
         'get_context_type',
         'bereich',
+        'mandant',
         'status',
         'prioritaet',
         'faellig_am',
@@ -825,13 +826,13 @@ class AktivitaetAdmin(admin.ModelAdmin):
         'assigned_user__username',
         'assigned_supplier__name'
     )
-    list_filter = ('status', 'prioritaet', 'bereich', 'faellig_am', 'created_at')
+    list_filter = ('status', 'prioritaet', 'bereich', 'mandant', 'faellig_am', 'created_at')
     readonly_fields = ('created_at', 'updated_at')
     date_hierarchy = 'faellig_am'
     
     fieldsets = (
         ('Aufgabendetails', {
-            'fields': ('titel', 'beschreibung', 'status', 'prioritaet', 'faellig_am', 'bereich')
+            'fields': ('titel', 'beschreibung', 'status', 'prioritaet', 'faellig_am', 'bereich', 'mandant')
         }),
         ('Kontext (optional)', {
             'fields': ('mietobjekt', 'vertrag', 'kunde'),
@@ -854,6 +855,7 @@ class AktivitaetAdmin(admin.ModelAdmin):
             'vertrag',
             'kunde',
             'bereich',
+            'mandant',
             'assigned_user',
             'assigned_supplier'
         )

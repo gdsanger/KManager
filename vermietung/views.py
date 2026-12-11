@@ -79,6 +79,10 @@ def _get_mandant_for_aktivitaet(aktivitaet):
     Returns:
         Mandant instance or None if no mandant can be determined
     """
+    # Explicitly assigned mandant takes precedence
+    if aktivitaet.mandant:
+        return aktivitaet.mandant
+    
     # Try to get mandant from vertrag
     if aktivitaet.vertrag and aktivitaet.vertrag.mandant:
         return aktivitaet.vertrag.mandant
@@ -2949,7 +2953,7 @@ def aktivitaet_kanban(request):
     # Get base queryset with related data
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).all().filter(lead__isnull=True)
     
     # Apply user-based filter
@@ -3023,7 +3027,7 @@ def aktivitaet_list(request):
     # Base queryset with related data
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).all().filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
@@ -3090,7 +3094,7 @@ def aktivitaet_serie_list(request):
     # Base queryset with related data - filter for series activities only
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde', 'bereich'
+        'mietobjekt', 'vertrag', 'kunde', 'bereich', 'mandant'
     ).filter(ist_serie=True).filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
@@ -3159,7 +3163,7 @@ def aktivitaet_assigned_list(request):
     # Base queryset: activities assigned to current user
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).filter(
         assigned_user=request.user
     ).filter(lead__isnull=True)
@@ -3226,7 +3230,7 @@ def aktivitaet_created_list(request):
     # Base queryset: activities created by current user
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).filter(
         ersteller=request.user
     ).filter(lead__isnull=True)
