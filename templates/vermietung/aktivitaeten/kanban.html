@@ -19,6 +19,13 @@
         <i class="bi bi-list-ul"></i> Alle
     </button>
 </div>
+<select class="form-select form-select-sm me-2 mandant-filter-select" id="mandantFilterSelect" aria-label="Mandant">
+    <option value="">Alle Mandanten</option>
+    <option value="ohne" {% if mandant_filter == 'ohne' %}selected{% endif %}>Ohne Mandant</option>
+    {% for mandant in mandanten %}
+    <option value="{{ mandant.id }}" {% if mandant_filter == mandant.id|stringformat:"s" %}selected{% endif %}>{{ mandant.name }}</option>
+    {% endfor %}
+</select>
 <div class="form-check form-switch me-2" style="display: inline-block; padding-left: 2.5em;">
     <input class="form-check-input" type="checkbox" id="completedFilterCheckbox" {% if completed_filter %}checked{% endif %}>
     <label class="form-check-label" for="completedFilterCheckbox">
@@ -127,6 +134,7 @@
 <div id="filter-state-data" 
      data-filter-mode="{{ filter_mode }}" 
      data-completed-filter="{% if completed_filter %}true{% else %}false{% endif %}" 
+     data-mandant-filter="{{ mandant_filter }}"
      style="display: none;"></div>
 
 <div class="alert alert-info mb-3" role="alert">
@@ -213,6 +221,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const filterStateData = document.getElementById('filter-state-data');
     const initialFilterMode = filterStateData.dataset.filterMode;
     const initialCompletedFilter = filterStateData.dataset.completedFilter === 'true';
+    const initialMandantFilter = filterStateData.dataset.mandantFilter || '';
     
     // Track current filter mode (updated when buttons are clicked)
     let currentFilterMode = initialFilterMode;
@@ -220,6 +229,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Get filter elements
     const filterButtons = document.querySelectorAll('.filter-mode-btn');
     const completedCheckbox = document.getElementById('completedFilterCheckbox');
+    const mandantSelect = document.getElementById('mandantFilterSelect');
     
     // Load filters from localStorage on page load
     function loadFiltersFromStorage() {
@@ -229,10 +239,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 const filters = JSON.parse(stored);
                 // Only apply from localStorage if no URL params present
                 const urlParams = new URLSearchParams(window.location.search);
-                if (!urlParams.has('filter') && !urlParams.has('completed')) {
+                if (!urlParams.has('filter') && !urlParams.has('completed') && !urlParams.has('mandant')) {
                     // Redirect if stored filters differ from current state
-                    if (filters.filter_mode !== initialFilterMode || filters.completed !== initialCompletedFilter) {
-                        window.location.href = buildFilterUrl(filters.filter_mode, filters.completed);
+                    const storedMandant = filters.mandant || '';
+                    if (filters.filter_mode !== initialFilterMode || filters.completed !== initialCompletedFilter || storedMandant !== initialMandantFilter) {
+                        window.location.href = buildFilterUrl(filters.filter_mode, filters.completed, storedMandant);
                         return true;
                     }
                 }
@@ -244,11 +255,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Save filters to localStorage
-    function saveFiltersToStorage(filterMode, completed) {
+    function saveFiltersToStorage(filterMode, completed, mandant) {
         try {
             const filters = {
                 filter_mode: filterMode,
-                completed: completed
+                completed: completed,
+                mandant: mandant || ''
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(filters));
         } catch (e) {
@@ -257,10 +269,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Build URL with current filters
-    function buildFilterUrl(filterMode, completed) {
+    function buildFilterUrl(filterMode, completed, mandant) {
         const url = new URL(window.location.href);
         url.searchParams.set('filter', filterMode);
         url.searchParams.set('completed', completed ? 'true' : 'false');
+        if (mandant) {
+            url.searchParams.set('mandant', mandant);
+        } else {
+            url.searchParams.delete('mandant');
+        }
         return url.toString();
     }
     
@@ -270,8 +287,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const filterMode = this.dataset.filter;
             currentFilterMode = filterMode; // Update tracked mode
             const completed = completedCheckbox.checked;
-            saveFiltersToStorage(filterMode, completed);
-            window.location.href = buildFilterUrl(filterMode, completed);
+            saveFiltersToStorage(filterMode, completed, mandantSelect.value);
+            window.location.href = buildFilterUrl(filterMode, completed, mandantSelect.value);
         });
     });
     
@@ -279,8 +296,14 @@ document.addEventListener('DOMContentLoaded', function() {
     completedCheckbox.addEventListener('change', function() {
         const completed = this.checked;
         // Use tracked current filter mode
-        saveFiltersToStorage(currentFilterMode, completed);
-        window.location.href = buildFilterUrl(currentFilterMode, completed);
+        saveFiltersToStorage(currentFilterMode, completed, mandantSelect.value);
+        window.location.href = buildFilterUrl(currentFilterMode, completed, mandantSelect.value);
+    });
+
+    // Handle mandant dropdown changes
+    mandantSelect.addEventListener('change', function() {
+        saveFiltersToStorage(currentFilterMode, completedCheckbox.checked, this.value);
+        window.location.href = buildFilterUrl(currentFilterMode, completedCheckbox.checked, this.value);
     });
     
     // Try to load filters from localStorage
@@ -290,7 +313,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Save current state to localStorage
-    saveFiltersToStorage(initialFilterMode, initialCompletedFilter);
+    saveFiltersToStorage(initialFilterMode, initialCompletedFilter, initialMandantFilter);
     
     // Add drag and drop functionality
     const cards = document.querySelectorAll('.kanban-card');

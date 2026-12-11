@@ -2922,6 +2922,33 @@ def _parse_completed_filter(request):
     return request.GET.get('completed', 'false').lower() == 'true'
 
 
+def _apply_mandant_filter(request, queryset):
+    """
+    Wendet den Parameter 'mandant' aus request.GET auf ein Aktivitaet-QuerySet an.
+
+    - leer/ungültig: keine Einschränkung
+    - 'ohne': nur Aktivitäten ohne Mandant
+    - Ganzzahl: nur Aktivitäten dieses Mandanten
+
+    Returns:
+        tuple: (queryset, mandant_filter) mit mandant_filter '' | 'ohne' | '<id>'
+    """
+    raw = request.GET.get('mandant', '').strip()
+    if raw == 'ohne':
+        return queryset.filter(mandant__isnull=True), 'ohne'
+    if raw.isascii() and raw.isdigit():
+        return queryset.filter(mandant_id=int(raw)), str(int(raw))
+    return queryset, ''
+
+
+def _mandant_context(mandant_filter):
+    """Gemeinsame Kontextwerte für das Mandanten-Dropdown der Aktivitäten-Ansichten."""
+    return {
+        'mandant_filter': mandant_filter,
+        'mandanten': Mandant.objects.all().order_by('name'),
+    }
+
+
 @vermietung_required
 def aktivitaet_kanban(request):
     """
@@ -2975,6 +3002,7 @@ def aktivitaet_kanban(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply completed filter
     if completed_filter:
@@ -3001,6 +3029,7 @@ def aktivitaet_kanban(request):
     aktivitaeten_abgebrochen = aktivitaeten.filter(status='ABGEBROCHEN').order_by('-updated_at')
     
     context = {
+        **_mandant_context(mandant_filter),
         'aktivitaeten_offen': aktivitaeten_offen,
         'aktivitaeten_in_bearbeitung': aktivitaeten_in_bearbeitung,
         'aktivitaeten_erledigt': aktivitaeten_erledigt,
@@ -3036,6 +3065,7 @@ def aktivitaet_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3069,6 +3099,7 @@ def aktivitaet_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
@@ -3103,6 +3134,7 @@ def aktivitaet_serie_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3136,6 +3168,7 @@ def aktivitaet_serie_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
@@ -3174,6 +3207,7 @@ def aktivitaet_assigned_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3203,6 +3237,7 @@ def aktivitaet_assigned_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
@@ -3241,6 +3276,7 @@ def aktivitaet_created_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3274,6 +3310,7 @@ def aktivitaet_created_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
