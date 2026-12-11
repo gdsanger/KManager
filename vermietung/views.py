@@ -2918,6 +2918,33 @@ def _parse_completed_filter(request):
     return request.GET.get('completed', 'false').lower() == 'true'
 
 
+def _apply_mandant_filter(request, queryset):
+    """
+    Wendet den Parameter 'mandant' aus request.GET auf ein Aktivitaet-QuerySet an.
+
+    - leer/ungültig: keine Einschränkung
+    - 'ohne': nur Aktivitäten ohne Mandant
+    - Ganzzahl: nur Aktivitäten dieses Mandanten
+
+    Returns:
+        tuple: (queryset, mandant_filter) mit mandant_filter '' | 'ohne' | '<id>'
+    """
+    raw = request.GET.get('mandant', '').strip()
+    if raw == 'ohne':
+        return queryset.filter(mandant__isnull=True), 'ohne'
+    if raw.isascii() and raw.isdigit():
+        return queryset.filter(mandant_id=int(raw)), str(int(raw))
+    return queryset, ''
+
+
+def _mandant_context(mandant_filter):
+    """Gemeinsame Kontextwerte für das Mandanten-Dropdown der Aktivitäten-Ansichten."""
+    return {
+        'mandant_filter': mandant_filter,
+        'mandanten': Mandant.objects.all().order_by('name'),
+    }
+
+
 @vermietung_required
 def aktivitaet_kanban(request):
     """
@@ -2949,7 +2976,7 @@ def aktivitaet_kanban(request):
     # Get base queryset with related data
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).all().filter(lead__isnull=True)
     
     # Apply user-based filter
@@ -2971,6 +2998,7 @@ def aktivitaet_kanban(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply completed filter
     if completed_filter:
@@ -2997,6 +3025,7 @@ def aktivitaet_kanban(request):
     aktivitaeten_abgebrochen = aktivitaeten.filter(status='ABGEBROCHEN').order_by('-updated_at')
     
     context = {
+        **_mandant_context(mandant_filter),
         'aktivitaeten_offen': aktivitaeten_offen,
         'aktivitaeten_in_bearbeitung': aktivitaeten_in_bearbeitung,
         'aktivitaeten_erledigt': aktivitaeten_erledigt,
@@ -3023,7 +3052,7 @@ def aktivitaet_list(request):
     # Base queryset with related data
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).all().filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
@@ -3032,6 +3061,7 @@ def aktivitaet_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3065,6 +3095,7 @@ def aktivitaet_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
@@ -3090,7 +3121,7 @@ def aktivitaet_serie_list(request):
     # Base queryset with related data - filter for series activities only
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde', 'bereich'
+        'mietobjekt', 'vertrag', 'kunde', 'bereich', 'mandant'
     ).filter(ist_serie=True).filter(lead__isnull=True)
     
     # Apply privacy filter: privat=True activities only visible to assigned_user and ersteller
@@ -3099,6 +3130,7 @@ def aktivitaet_serie_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3132,6 +3164,7 @@ def aktivitaet_serie_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
@@ -3159,7 +3192,7 @@ def aktivitaet_assigned_list(request):
     # Base queryset: activities assigned to current user
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).filter(
         assigned_user=request.user
     ).filter(lead__isnull=True)
@@ -3170,6 +3203,7 @@ def aktivitaet_assigned_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3199,6 +3233,7 @@ def aktivitaet_assigned_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,
@@ -3226,7 +3261,7 @@ def aktivitaet_created_list(request):
     # Base queryset: activities created by current user
     aktivitaeten = Aktivitaet.objects.select_related(
         'assigned_user', 'assigned_supplier', 'ersteller',
-        'mietobjekt', 'vertrag', 'kunde'
+        'mietobjekt', 'vertrag', 'kunde', 'mandant'
     ).filter(
         ersteller=request.user
     ).filter(lead__isnull=True)
@@ -3237,6 +3272,7 @@ def aktivitaet_created_list(request):
         Q(privat=True, assigned_user=request.user) |
         Q(privat=True, ersteller=request.user)
     )
+    aktivitaeten, mandant_filter = _apply_mandant_filter(request, aktivitaeten)
     
     # Apply search filter
     if search_query:
@@ -3270,6 +3306,7 @@ def aktivitaet_created_list(request):
     page_obj = paginator.get_page(page_number)
     
     context = {
+        **_mandant_context(mandant_filter),
         'page_obj': page_obj,
         'search_query': search_query,
         'completed_filter': completed_filter,

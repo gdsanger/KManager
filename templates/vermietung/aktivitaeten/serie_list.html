@@ -18,7 +18,7 @@
 <div class="card mb-3">
     <div class="card-body">
         <form method="get" class="row g-3">
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label for="search" class="form-label">Suche</label>
                 <input type="text" 
                        class="form-control" 
@@ -36,6 +36,16 @@
                     <option value="NIEDRIG" {% if prioritaet_filter == 'NIEDRIG' %}selected{% endif %}>Niedrig</option>
                 </select>
             </div>
+            <div class="col-md-2">
+                <label for="mandant" class="form-label">Mandant</label>
+                <select class="form-select" id="mandant" name="mandant">
+                    <option value="">Alle</option>
+                    <option value="ohne" {% if mandant_filter == 'ohne' %}selected{% endif %}>Ohne Mandant</option>
+                    {% for mandant in mandanten %}
+                    <option value="{{ mandant.id }}" {% if mandant_filter == mandant.id|stringformat:"s" %}selected{% endif %}>{{ mandant.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
             <div class="col-md-2" style="padding-top: 2rem;">
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" id="completed" name="completed" value="true" {% if completed_filter %}checked{% endif %}>
@@ -44,7 +54,7 @@
                     </label>
                 </div>
             </div>
-            <div class="col-md-4 d-flex align-items-end gap-2">
+            <div class="col-md-3 d-flex align-items-end gap-2">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-search"></i> Suchen
                 </button>
@@ -196,12 +206,12 @@
             <ul class="pagination justify-content-center">
                 {% if page_obj.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?page=1{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}">
+                    <a class="page-link" href="?page=1{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}{% if mandant_filter %}&mandant={{ mandant_filter }}{% endif %}">
                         <i class="bi bi-chevron-double-left"></i>
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}{% if mandant_filter %}&mandant={{ mandant_filter }}{% endif %}">
                         <i class="bi bi-chevron-left"></i>
                     </a>
                 </li>
@@ -215,12 +225,12 @@
 
                 {% if page_obj.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}{% if mandant_filter %}&mandant={{ mandant_filter }}{% endif %}">
                         <i class="bi bi-chevron-right"></i>
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&q={{ search_query }}{% endif %}{% if completed_filter %}&completed=true{% endif %}{% if prioritaet_filter %}&prioritaet={{ prioritaet_filter }}{% endif %}{% if mandant_filter %}&mandant={{ mandant_filter }}{% endif %}">
                         <i class="bi bi-chevron-double-right"></i>
                     </a>
                 </li>

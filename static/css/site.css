@@ -775,3 +775,10 @@ a:hover {
     color: var(--bs-danger);
     font-weight: 600;
 }
+
+/* Aktivitäten-Kanban: Mandanten-Dropdown */
+.mandant-filter-select {
+    display: inline-block;
+    width: auto;
+    max-width: 12rem;
+}
