@@ -11,6 +11,7 @@ from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.utils.dateparse import parse_date
 from django.shortcuts import render, get_object_or_404, redirect
+from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import update_session_auth_hash
 from django.contrib import messages
@@ -21,6 +22,7 @@ from django.urls import reverse
 from django_tables2 import RequestConfig
 from core.models import SmtpSettings, MailTemplate, Mandant, Item, ItemGroup, Unit, Projekt, ProjektFile
 from core.forms import SmtpSettingsForm, MailTemplateForm, UserProfileForm, CustomPasswordChangeForm, MandantForm, ItemForm, ItemGroupForm, UnitForm, ProjektForm, ProjektOrdnerForm, ProjektFileUploadForm
+from core.http_errors import json_server_error
 from core.tables import ItemTable
 from core.filters import ItemFilter
 from core.services.activity_stream import ActivityStreamService
@@ -750,18 +752,31 @@ def item_group_save(request):
                 'group_id': group.pk,
                 'message': f'Warengruppe "{group.name}" erfolgreich gespeichert.'
             })
-        except Exception as e:
+        except ValidationError as e:
             # Return validation errors
             if hasattr(e, 'message_dict'):
                 errors = {}
                 for field, messages in e.message_dict.items():
                     errors[field] = messages
                 return JsonResponse({'success': False, 'errors': errors})
-            else:
-                return JsonResponse({'success': False, 'errors': str(e)})
+            return JsonResponse({'success': False, 'errors': '; '.join(e.messages)})
+        except Exception:
+            return json_server_error(
+                logger,
+                'Fehler beim Speichern. Bitte erneut versuchen oder Administrator informieren.',
+                key='errors',
+                extra_keys={'success': False},
+                status=200,
+            )
     
-    except Exception as e:
-        return JsonResponse({'success': False, 'errors': f'Fehler beim Speichern: {str(e)}'})
+    except Exception:
+        return json_server_error(
+            logger,
+            'Fehler beim Speichern. Bitte erneut versuchen oder Administrator informieren.',
+            key='errors',
+                extra_keys={'success': False},
+                status=200,
+        )
 
 
 @login_required
