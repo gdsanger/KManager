@@ -30,17 +30,19 @@ class AktivitaetMandantFilterTest(TestCase):
         def make(titel, mandant, **kw):
             return Aktivitaet.objects.create(
                 titel=titel, status='OFFEN', prioritaet='NORMAL', mandant=mandant,
-                ersteller=self.user, assigned_user=self.user, ist_serie=True, **kw
+                ersteller=self.user, assigned_user=self.user, **kw
             )
 
         self.a1 = make('Akt Alpha', self.m1)
         self.a2 = make('Akt Beta', self.m2)
         self.a3 = make('Akt Ohne', None)
+        # Serienflag direkt setzen (umgeht die Serien-Validierung des Modells)
         # Private Aktivität eines fremden Benutzers im Mandanten Alpha
         self.private = Aktivitaet.objects.create(
             titel='Akt Privat', status='OFFEN', prioritaet='NORMAL', mandant=self.m1,
-            ersteller=self.other, assigned_user=self.other, privat=True, ist_serie=True
+            ersteller=self.other, assigned_user=self.other, privat=True
         )
+        Aktivitaet.objects.update(ist_serie=True)
 
     def _titles_kanban(self, params):
         response = self.client.get(reverse('vermietung:aktivitaet_kanban'), params)
@@ -101,8 +103,9 @@ class AktivitaetMandantFilterTest(TestCase):
         for i in range(25):
             Aktivitaet.objects.create(
                 titel=f'Bulk {i}', status='OFFEN', prioritaet='NORMAL', mandant=self.m2,
-                ersteller=self.user, assigned_user=self.user, ist_serie=True
+                ersteller=self.user, assigned_user=self.user
             )
+        Aktivitaet.objects.update(ist_serie=True)
         for name in ('aktivitaet_list', 'aktivitaet_serie_list'):
             response = self.client.get(reverse(f'vermietung:{name}'), {'mandant': self.m2.id})
             self.assertContains(response, '&mandant=%d' % self.m2.id)
