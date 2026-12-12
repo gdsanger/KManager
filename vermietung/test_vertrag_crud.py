@@ -9,8 +9,32 @@ from django.utils import timezone
 from datetime import date, timedelta
 from decimal import Decimal
 from core.models import Adresse
-from vermietung.models import MietObjekt, Vertrag
-from vermietung.forms import VertragForm, VertragEndForm
+from vermietung.models import MietObjekt, Vertrag, VertragsObjekt
+from vermietung.forms import VertragForm, VertragEndForm, VertragsObjektForm
+
+
+def _formset_data(rows, initial=0):
+    """Build POST data for VertragsObjektFormSet (prefix 'vertragsobjekte').
+
+    Each row is a dict with 'mietobjekt' and optionally 'id' / 'vertrag'
+    (existing rows), 'anzahl', 'preis', 'status'.
+    """
+    data = {
+        'vertragsobjekte-TOTAL_FORMS': str(len(rows)),
+        'vertragsobjekte-INITIAL_FORMS': str(initial),
+        'vertragsobjekte-MIN_NUM_FORMS': '0',
+        'vertragsobjekte-MAX_NUM_FORMS': '1000',
+    }
+    for i, row in enumerate(rows):
+        prefix = f'vertragsobjekte-{i}-'
+        for key in ('id', 'vertrag'):
+            if key in row:
+                data[prefix + key] = str(row[key])
+        data[prefix + 'mietobjekt'] = str(row['mietobjekt'])
+        data[prefix + 'anzahl'] = str(row.get('anzahl', 1))
+        data[prefix + 'preis'] = str(row.get('preis', '500.00'))
+        data[prefix + 'status'] = row.get('status', 'AKTIV')
+    return data
 
 
 class VertragCRUDTestCase(TestCase):
@@ -224,7 +248,7 @@ class VertragCRUDTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Neuer Vertrag')
         # Check that form fields are present
-        self.assertContains(response, 'id_mietobjekt')
+        self.assertContains(response, 'id_vertragsobjekte-0-mietobjekt')
         self.assertContains(response, 'id_mieter')
         self.assertContains(response, 'id_start')
         self.assertContains(response, 'id_miete')
@@ -235,14 +259,15 @@ class VertragCRUDTestCase(TestCase):
         self.client.login(username='testuser', password='testpass123')
         
         data = {
-            'mietobjekt': self.mietobjekt2.pk,
             'mieter': self.kunde2.pk,
             'start': '2024-06-01',
             'ende': '2025-05-31',
             'miete': '800.00',
             'kaution': '2400.00',
-            'status': 'active'
+            'status': 'active',
+            'umsatzsteuer_satz': '19',
         }
+        data.update(_formset_data([{'mietobjekt': self.mietobjekt2.pk, 'preis': '800.00'}]))
         
         response = self.client.post(reverse('vermietung:vertrag_create'), data)
         
@@ -250,7 +275,8 @@ class VertragCRUDTestCase(TestCase):
         self.assertEqual(response.status_code, 302)
         
         # Check that contract was created
-        new_vertrag = Vertrag.objects.get(mietobjekt=self.mietobjekt2)
+        new_vertrag = Vertrag.objects.get(vertragsobjekte__mietobjekt=self.mietobjekt2)
+        self.assertEqual(new_vertrag.vertragsobjekte.count(), 1)
         self.assertEqual(new_vertrag.mieter, self.kunde2)
         self.assertEqual(new_vertrag.miete, Decimal('800.00'))
         # Verify auto-generated contract number
@@ -261,17 +287,19 @@ class VertragCRUDTestCase(TestCase):
         self.client.login(username='testuser', password='testpass123')
         
         data = {
-            'mietobjekt': self.mietobjekt2.pk,
             'mieter': self.kunde2.pk,
             'start': '2024-06-01',
             'miete': '800.00',
             'kaution': '2400.00',
-            'status': 'draft'
+            'status': 'draft',
+            'umsatzsteuer_satz': '19',
         }
+        data.update(_formset_data([{'mietobjekt': self.mietobjekt2.pk, 'preis': '800.00'}]))
         
-        self.client.post(reverse('vermietung:vertrag_create'), data)
+        response = self.client.post(reverse('vermietung:vertrag_create'), data)
+        self.assertEqual(response.status_code, 302)
         
-        new_vertrag = Vertrag.objects.get(mietobjekt=self.mietobjekt2)
+        new_vertrag = Vertrag.objects.get(vertragsobjekte__mietobjekt=self.mietobjekt2)
         # Contract number should be auto-generated
         self.assertIsNotNone(new_vertrag.vertragsnummer)
         self.assertTrue(new_vertrag.vertragsnummer.startswith('V-'))
@@ -314,15 +342,26 @@ class VertragCRUDTestCase(TestCase):
         """Test editing a contract with valid data."""
         self.client.login(username='testuser', password='testpass123')
         
+        # Vertrag.save() creates the VertragsObjekt from the legacy mietobjekt
+        vertragsobjekt = VertragsObjekt.objects.get(
+            vertrag=self.vertrag1, mietobjekt=self.mietobjekt1
+        )
+        
         data = {
-            'mietobjekt': self.mietobjekt1.pk,
             'mieter': self.kunde1.pk,
             'start': '2024-01-01',
             'ende': '2024-11-30',  # Changed end date
             'miete': '550.00',  # Changed rent
             'kaution': '1500.00',
-            'status': 'active'
+            'status': 'active',
+            'umsatzsteuer_satz': '19',
         }
+        data.update(_formset_data([{
+            'id': vertragsobjekt.pk,
+            'vertrag': self.vertrag1.pk,
+            'mietobjekt': self.mietobjekt1.pk,
+            'preis': '550.00',
+        }], initial=1))
         
         response = self.client.post(
             reverse('vermietung:vertrag_edit', args=[self.vertrag1.pk]),
@@ -480,8 +519,8 @@ class VertragCRUDTestCase(TestCase):
         self.assertIn(self.kunde2, mieter_queryset)
     
     def test_vertrag_form_shows_all_mietobjekte(self):
-        """Test that VertragForm shows all mietobjekte."""
-        form = VertragForm()
+        """Test that the contract object form (formset row) shows all mietobjekte."""
+        form = VertragsObjektForm()
         
         mietobjekt_queryset = form.fields['mietobjekt'].queryset
         self.assertEqual(mietobjekt_queryset.count(), 2)

@@ -5,11 +5,35 @@ Tests for Vertrag edit fixes - verifying date field display and availability che
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.contrib.auth.models import User, Group
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from core.models import Adresse
 from vermietung.models import MietObjekt, Vertrag, VertragsObjekt
-from vermietung.forms import VertragForm
+from vermietung.forms import VertragForm, VertragsObjektFormSet
+
+
+def _formset_data(rows, initial=0):
+    """Build POST data for VertragsObjektFormSet (prefix 'vertragsobjekte').
+
+    Each row is a dict with 'mietobjekt' and optionally 'id' / 'vertrag'
+    (existing rows), 'anzahl', 'preis', 'status'.
+    """
+    data = {
+        'vertragsobjekte-TOTAL_FORMS': str(len(rows)),
+        'vertragsobjekte-INITIAL_FORMS': str(initial),
+        'vertragsobjekte-MIN_NUM_FORMS': '0',
+        'vertragsobjekte-MAX_NUM_FORMS': '1000',
+    }
+    for i, row in enumerate(rows):
+        prefix = f'vertragsobjekte-{i}-'
+        for key in ('id', 'vertrag'):
+            if key in row:
+                data[prefix + key] = str(row[key])
+        data[prefix + 'mietobjekt'] = str(row['mietobjekt'])
+        data[prefix + 'anzahl'] = str(row.get('anzahl', 1))
+        data[prefix + 'preis'] = str(row.get('preis', '500.00'))
+        data[prefix + 'status'] = row.get('status', 'AKTIV')
+    return data
 
 
 class VertragEditFixesTestCase(TestCase):
@@ -79,7 +103,7 @@ class VertragEditFixesTestCase(TestCase):
             status='active'
         )
         # Add mietobjekt1 to the contract via VertragsObjekt
-        VertragsObjekt.objects.create(
+        self.vertragsobjekt1 = VertragsObjekt.objects.create(
             vertrag=self.vertrag1,
             mietobjekt=self.mietobjekt1
         )
@@ -126,14 +150,21 @@ class VertragEditFixesTestCase(TestCase):
         
         # But we should still be able to save the contract with the same mietobjekt
         data = {
-            'mietobjekte': [self.mietobjekt1.pk],  # Same object already assigned
             'mieter': self.kunde1.pk,
             'start': '2024-01-01',
             'ende': '2024-12-31',
             'miete': '550.00',  # Changed rent
             'kaution': '1500.00',
-            'status': 'active'
+            'status': 'active',
+            'umsatzsteuer_satz': '19',
         }
+        # Same object already assigned (unchanged existing formset row)
+        data.update(_formset_data([{
+            'id': self.vertragsobjekt1.pk,
+            'vertrag': self.vertrag1.pk,
+            'mietobjekt': self.mietobjekt1.pk,
+            'preis': '550.00',  # Miete is recalculated from the rows
+        }], initial=1))
         
         response = self.client.post(
             reverse('vermietung:vertrag_edit', args=[self.vertrag1.pk]),
@@ -151,50 +182,53 @@ class VertragEditFixesTestCase(TestCase):
         """Test Fix 2: Should still prevent adding a truly unavailable rental object."""
         self.client.login(username='testuser', password='testpass123')
         
-        # Create another contract with mietobjekt2
+        # Another contract that occupies all units of mietobjekt2 today
+        today = date.today()
         vertrag2 = Vertrag.objects.create(
             mieter=self.kunde1,
-            start=date(2024, 3, 1),
-            ende=date(2024, 12, 31),
+            start=today - timedelta(days=30),
             miete=Decimal('800.00'),
             kaution=Decimal('2400.00'),
             status='active'
         )
         VertragsObjekt.objects.create(
             vertrag=vertrag2,
-            mietobjekt=self.mietobjekt2
+            mietobjekt=self.mietobjekt2,
+            anzahl=self.mietobjekt2.verfuegbare_einheiten,
         )
         
-        # Manually mark mietobjekt2 as unavailable
-        MietObjekt.objects.filter(pk=self.mietobjekt2.pk).update(verfuegbar=False)
-        self.mietobjekt2.refresh_from_db()
-        
-        # mietobjekt2 should now be unavailable
-        self.assertFalse(self.mietobjekt2.verfuegbar)
-        
-        # Manually mark mietobjekt1 as unavailable too
-        MietObjekt.objects.filter(pk=self.mietobjekt1.pk).update(verfuegbar=False)
-        
-        # Try to add mietobjekt2 to vertrag1 (should fail)
+        # Try to add mietobjekt2 to vertrag1 as a second formset row (should fail)
         data = {
-            'mietobjekte': [self.mietobjekt1.pk, self.mietobjekt2.pk],  # Adding unavailable object
             'mieter': self.kunde1.pk,
             'start': '2024-01-01',
             'ende': '2024-12-31',
             'miete': '500.00',
             'kaution': '1500.00',
-            'status': 'active'
+            'status': 'active',
+            'umsatzsteuer_satz': '19',
         }
+        data.update(_formset_data([
+            {
+                'id': self.vertragsobjekt1.pk,
+                'vertrag': self.vertrag1.pk,
+                'mietobjekt': self.mietobjekt1.pk,
+            },
+            {'mietobjekt': self.mietobjekt2.pk},  # Adding unavailable object
+        ], initial=1))
         
         response = self.client.post(
             reverse('vermietung:vertrag_edit', args=[self.vertrag1.pk]),
             data
         )
         
-        # Should show form with error about unavailable object
+        # Should show form with error about insufficient units
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'nicht verfügbar')
-        self.assertContains(response, 'Büro 2')
+        self.assertContains(response, 'Nicht genügend Einheiten verfügbar')
+        self.assertFalse(
+            VertragsObjekt.objects.filter(
+                vertrag=self.vertrag1, mietobjekt=self.mietobjekt2
+            ).exists()
+        )
         
     def test_form_validation_excludes_current_contract_mietobjekte(self):
         """Test that form validation excludes current contract's objects from availability check."""
@@ -207,16 +241,26 @@ class VertragEditFixesTestCase(TestCase):
         
         # Create form for editing vertrag1
         data = {
-            'mietobjekte': [self.mietobjekt1.pk],  # Current object
             'mieter': self.kunde1.pk,
             'start': date(2024, 1, 1),
             'ende': date(2024, 12, 31),
             'miete': Decimal('500.00'),
             'kaution': Decimal('1500.00'),
-            'status': 'active'
+            'status': 'active',
+            'umsatzsteuer_satz': '19',
         }
-        
         form = VertragForm(data, instance=self.vertrag1)
         
         # Form should be valid because we're keeping the same object
         self.assertTrue(form.is_valid(), f"Form errors: {form.errors}")
+        
+        # The contract's own mietobjekt must not count as unavailable in the formset
+        formset = VertragsObjektFormSet(
+            _formset_data([{
+                'id': self.vertragsobjekt1.pk,
+                'vertrag': self.vertrag1.pk,
+                'mietobjekt': self.mietobjekt1.pk,
+            }], initial=1),
+            instance=self.vertrag1,
+        )
+        self.assertTrue(formset.is_valid(), f"Formset errors: {formset.errors}")
