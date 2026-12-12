@@ -296,6 +296,54 @@ class IncomingSideTestCase(DatevExportTestBase):
         self.assertEqual(preview.bookings[0].account, "4670")
 
 
+class IncomingExpenseSnapshotTestCase(DatevExportTestBase):
+    """Aufwandskonto-Snapshot am Beleg hat Vorrang vor der Kostenart"""
+
+    def test_snapshot_is_used_when_filled(self):
+        self._incoming_invoice(expense_account='0470')
+        preview = self._preview()
+        self.assertEqual(preview.bookings[0].account, '0470')
+
+    def test_repeat_export_keeps_original_account_after_master_data_change(self):
+        from lieferantenwesen.services import snapshot_expense_accounts
+
+        invoice = self._incoming_invoice()
+        snapshot_expense_accounts(invoice)
+        invoice.save()
+        self.assertEqual(self._preview().bookings[0].account, '4930')
+
+        self.kostenart.aufwandskonto = '4999'
+        self.kostenart.save()
+        self.assertEqual(self._preview().bookings[0].account, '4930')
+
+    def test_line_snapshot_is_used_and_grouping_stays(self):
+        invoice = self._incoming_invoice(net='300.00', tax='45.00')
+        InvoiceInLine.objects.create(
+            invoice=invoice, position_no=1, description='A',
+            net_amount=Decimal('100.00'), tax_rate=Decimal('19.00'),
+            expense_account='0470',
+        )
+        InvoiceInLine.objects.create(
+            invoice=invoice, position_no=2, description='B',
+            net_amount=Decimal('200.00'), tax_rate=Decimal('13.00'),
+            expense_account='0470',
+        )
+        preview = self._preview()
+        self.assertEqual(sorted(b.account for b in preview.bookings), ['0470', '0470'])
+
+    def test_missing_snapshot_falls_back_to_cost_type(self):
+        self._incoming_invoice(expense_account='')
+        self.assertEqual(self._preview().bookings[0].account, '4930')
+
+    def test_missing_snapshot_and_account_is_reported(self):
+        self.kostenart.aufwandskonto = ''
+        self.kostenart.save()
+        self._incoming_invoice(expense_account='')
+        preview = self._preview()
+        self.assertEqual(preview.booking_count, 0)
+        self.assertIn('Aufwandskonto', preview.problems[0].message)
+
+
 class IncomingCompanyScopeTestCase(DatevExportTestBase):
     """Eingangsrechnungen gehören in den Stapel genau eines Mandanten"""
 

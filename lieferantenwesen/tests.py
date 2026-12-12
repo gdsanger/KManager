@@ -334,6 +334,142 @@ class ApprovalWorkflowTest(TestCase):
         )
 
 
+class ApprovalExpenseSnapshotTest(TestCase):
+    """Bei der Freigabe wird das Aufwandskonto am Beleg festgeschrieben."""
+
+    def setUp(self):
+        self.supplier = Adresse.objects.create(
+            adressen_type="LIEFERANT", name="Snap Lieferant", strasse="Str. 1",
+            plz="33333", ort="Stadt", land="DE",
+        )
+        self.kostenart = Kostenart.objects.create(name="Büro", aufwandskonto="04930")
+        self.other = Kostenart.objects.create(name="Reise", aufwandskonto="4670")
+        gl_group = Group.objects.create(name="Geschäftsleitung")
+        self.gl_user = User.objects.create_user(
+            username="gl_snap", password="pw", is_staff=True
+        )
+        self.gl_user.groups.add(gl_group)
+        self.client.login(username="gl_snap", password="pw")
+
+    def _invoice(self, **kwargs):
+        return InvoiceIn.objects.create(
+            invoice_no="RE-SNAP", invoice_date=date(2026, 2, 15),
+            supplier=self.supplier, status="IN_REVIEW",
+            cost_type_main=self.kostenart, **kwargs,
+        )
+
+    def _approve(self, invoice, action="APPROVED"):
+        url = reverse("lieferantenwesen:invoice_approve", kwargs={"pk": invoice.pk})
+        return self.client.post(url, {"action": action, "approval_comment": ""})
+
+    def test_header_snapshot_without_lines_keeps_leading_zero(self):
+        invoice = self._invoice()
+        self._approve(invoice)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, "APPROVED")
+        self.assertEqual(invoice.expense_account, "04930")
+
+    def test_line_snapshot_prefers_line_cost_type_else_header(self):
+        invoice = self._invoice()
+        own = InvoiceInLine.objects.create(
+            invoice=invoice, position_no=1, description="A",
+            net_amount=Decimal("10.00"), tax_rate=Decimal("19.00"),
+            cost_type_main_line=self.other,
+        )
+        inherited = InvoiceInLine.objects.create(
+            invoice=invoice, position_no=2, description="B",
+            net_amount=Decimal("10.00"), tax_rate=Decimal("19.00"),
+        )
+        self._approve(invoice)
+        own.refresh_from_db()
+        inherited.refresh_from_db()
+        invoice.refresh_from_db()
+        self.assertEqual(own.expense_account, "4670")
+        self.assertEqual(inherited.expense_account, "04930")
+        self.assertEqual(invoice.expense_account, "")
+
+    def test_missing_account_does_not_block_approval(self):
+        self.kostenart.aufwandskonto = ""
+        self.kostenart.save()
+        invoice = self._invoice()
+        self._approve(invoice)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, "APPROVED")
+        self.assertEqual(invoice.expense_account, "")
+
+    def test_rejection_does_not_snapshot(self):
+        invoice = self._invoice()
+        self._approve(invoice, "REJECTED")
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.expense_account, "")
+
+    def test_detail_page_shows_accounting_section(self):
+        invoice = self._invoice()
+        self._approve(invoice)
+        response = self.client.get(
+            reverse("lieferantenwesen:invoice_detail", kwargs={"pk": invoice.pk})
+        )
+        self.assertContains(response, "Buchhaltung")
+        self.assertContains(response, "04930")
+
+    def test_detail_page_flags_missing_account(self):
+        invoice = self._invoice()
+        response = self.client.get(
+            reverse("lieferantenwesen:invoice_detail", kwargs={"pk": invoice.pk})
+        )
+        self.assertContains(response, "Kein Konto hinterlegt")
+
+
+class ExpenseSnapshotBackfillTest(TestCase):
+    """Datenmigration: Snapshot für freigegebene/bezahlte Rechnungen nachziehen."""
+
+    def test_backfill_is_idempotent_and_keeps_existing_values(self):
+        import importlib
+
+        from django.apps import apps
+
+        migration = importlib.import_module(
+            "lieferantenwesen.migrations.0011_backfill_expense_account_snapshot"
+        )
+        supplier = Adresse.objects.create(
+            adressen_type="LIEFERANT", name="BF", strasse="S 1",
+            plz="11111", ort="O", land="DE",
+        )
+        ct = Kostenart.objects.create(name="Büro", aufwandskonto="04930")
+        no_account = Kostenart.objects.create(name="Leer", aufwandskonto="")
+
+        def make(no, status, cost_type=ct, **kw):
+            return InvoiceIn.objects.create(
+                invoice_no=no, invoice_date=date(2026, 1, 1), supplier=supplier,
+                status=status, cost_type_main=cost_type, **kw,
+            )
+
+        approved = make("A", "APPROVED")
+        paid = make("P", "PAID")
+        draft = make("D", "DRAFT")
+        empty = make("E", "APPROVED", cost_type=no_account)
+        kept = make("K", "APPROVED", expense_account="1111")
+        with_line = make("L", "APPROVED")
+        line = InvoiceInLine.objects.create(
+            invoice=with_line, position_no=1, description="x",
+            net_amount=Decimal("10.00"), tax_rate=Decimal("19.00"),
+        )
+
+        migration.backfill(apps, None)
+        migration.backfill(apps, None)
+
+        for inv in (approved, paid, draft, empty, kept, with_line):
+            inv.refresh_from_db()
+        line.refresh_from_db()
+        self.assertEqual(approved.expense_account, "04930")
+        self.assertEqual(paid.expense_account, "04930")
+        self.assertEqual(draft.expense_account, "")
+        self.assertEqual(empty.expense_account, "")
+        self.assertEqual(kept.expense_account, "1111")
+        self.assertEqual(with_line.expense_account, "")
+        self.assertEqual(line.expense_account, "04930")
+
+
 class _InvoiceTableParser(HTMLParser):
     """Simple table parser to extract cell text from invoice list HTML."""
 

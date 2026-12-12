@@ -664,3 +664,40 @@ class InvoiceInService:
                 )
 
         return invoice
+
+
+def snapshot_expense_accounts(invoice):
+    """
+    Aufwandskonto bei der Freigabe aus der Kostenart auflösen und am Beleg
+    festschreiben (je Position, ohne Positionen am Kopf).
+
+    Position vor Kopf: Trägt die Position eine eigene Kostenart, gilt diese
+    vollständig; sonst die des Kopfs. Ein fehlendes Konto blockiert die
+    Freigabe nicht – das Feld bleibt leer und der Beleg erscheint vor dem
+    Export in der Fehlerliste.
+
+    Der Kopf wird nur am Objekt gesetzt; das Speichern übernimmt der Aufrufer.
+    Positionen werden direkt gespeichert.
+    """
+    from finanzen.services.accounts import EXPENSE, resolve_account
+
+    lines = list(invoice.lines.select_related(
+        'cost_type_main_line', 'cost_type_sub_line', 'cost_type_sub_line__parent',
+    ))
+    if not lines:
+        invoice.expense_account = resolve_account(
+            EXPENSE,
+            cost_type_sub=invoice.cost_type_sub,
+            cost_type_main=invoice.cost_type_main,
+        ) or ''
+        return
+
+    for line in lines:
+        if line.cost_type_sub_line_id or line.cost_type_main_line_id:
+            sub, main = line.cost_type_sub_line, line.cost_type_main_line
+        else:
+            sub, main = invoice.cost_type_sub, invoice.cost_type_main
+        line.expense_account = resolve_account(
+            EXPENSE, cost_type_sub=sub, cost_type_main=main,
+        ) or ''
+        line.save(update_fields=['expense_account'])

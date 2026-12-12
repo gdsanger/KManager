@@ -5,6 +5,7 @@ import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -542,7 +543,12 @@ def invoice_approve(request, pk):
         invoice.rejected_by = request.user
         messages.warning(request, f'Rechnung "{invoice.invoice_no}" wurde abgelehnt.')
 
-    invoice.save()
+    with transaction.atomic():
+        if action == "APPROVED":
+            from .services import snapshot_expense_accounts
+
+            snapshot_expense_accounts(invoice)
+        invoice.save()
     return redirect("lieferantenwesen:invoice_detail", pk=pk)
 
 
