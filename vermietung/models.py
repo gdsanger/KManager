@@ -2414,6 +2414,10 @@ class Aktivitaet(models.Model):
             if old_instance and old_instance.status != 'ERLEDIGT' and self.status == 'ERLEDIGT':
                 status_changed_to_erledigt = True
         
+        # Wiedervorlagen: Der Lead ist führend für den Mandanten (überschreibt immer)
+        if self.lead_id:
+            self.mandant_id = self.lead.mandant_id
+
         # Take over Mandant from context if not set (never overwrite)
         if not self.mandant_id:
             if self.vertrag_id and self.vertrag.mandant_id:
