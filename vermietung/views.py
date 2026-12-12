@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.utils import timezone
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q
 from datetime import timedelta, datetime, date
 from decimal import Decimal
@@ -1692,25 +1693,31 @@ def vertrag_create(request):
     """
     if request.method == 'POST':
         form = VertragForm(request.POST)
-        formset = VertragsObjektFormSet(request.POST)
+        vertrag = None
+        if form.is_valid():
+            # Bind formset to the unsaved contract so VertragsObjekt.clean()
+            # knows status and dates of the new contract
+            vertrag = form.save(commit=False)
+            formset = VertragsObjektFormSet(request.POST, instance=vertrag)
+        else:
+            formset = VertragsObjektFormSet(request.POST)
         
-        if form.is_valid() and formset.is_valid():
+        if vertrag is not None and formset.is_valid():
             try:
-                # Save the contract first (without committing to DB yet)
-                vertrag = form.save(commit=False)
-                vertrag.save()
+                with transaction.atomic():
+                    vertrag.save()
+                    
+                    # Save formset with the contract
+                    formset.instance = vertrag
+                    formset.save()
                 
-                # Save formset with the contract
-                formset.instance = vertrag
-                formset.save()
-                
-                # Calculate and update total miete from all VertragsObjekt items
-                vertrag.miete = vertrag.berechne_gesamtmiete()
-                vertrag.save(update_fields=['miete'])
-                
-                # Update availability of all affected mietobjekte
-                vertrag.update_mietobjekte_availability()
-                
+                    # Calculate and update total miete from all VertragsObjekt items
+                    vertrag.miete = vertrag.berechne_gesamtmiete()
+                    vertrag.save(update_fields=['miete'])
+                    
+                    # Update availability of all affected mietobjekte
+                    vertrag.update_mietobjekte_availability()
+                    
                 # Log ActivityStream event for contract creation
                 try:
                     mieter_name = vertrag.mieter.full_name() if vertrag.mieter else 'Unbekannt'
