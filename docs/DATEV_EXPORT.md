@@ -62,6 +62,17 @@ Hat die Rechnung Positionen, wird je Kombination aus Aufwandskonto und
 Steuersatz ein Buchungssatz gebildet. Positionssummen müssen zur Kopfsumme
 passen, sonst wird der Beleg gemeldet statt still falsch gebucht.
 
+Das Aufwandskonto wird bei der **Freigabe** der Rechnung aus der Kostenart
+aufgelöst und als Snapshot am Beleg gespeichert (`InvoiceInLine.expense_account`,
+bei Rechnungen ohne Positionen `InvoiceIn.expense_account`). Der Export
+verwendet diesen Snapshot; eine spätere Änderung am Aufwandskonto der Kostenart
+verändert einen Wiederholungsexport daher nicht. Ist der Snapshot leer
+(Altbestand oder bei der Freigabe fehlendes Konto), wird wie bisher über die
+Kostenart aufgelöst; fehlt auch dort ein Konto, landet der Beleg in der
+Fehlerliste. Ein fehlendes Konto blockiert die Freigabe nicht. Die
+Datenmigration `0011_backfill_expense_account_snapshot` zieht den Snapshot für
+bereits freigegebene und bezahlte Rechnungen nach.
+
 ### Mandantenbezug
 
 Ein Buchungsstapel gehört immer zu genau **einem** Mandanten – dessen Berater-

@@ -229,6 +229,18 @@ class InvoiceIn(models.Model):
         blank=True, default="", verbose_name="Freigabe-Kommentar"
     )
 
+    expense_account = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="Aufwandskonto (Snapshot)",
+        help_text=(
+            "Bei der Freigabe aus der Kostenart aufgelöstes Aufwandskonto; wird "
+            "vom DATEV-Export verwendet und ändert sich nicht mit späterer "
+            "Stammdatenpflege."
+        ),
+    )
+
     # --- DATEV-Export-Tracking ---
     export_status = models.CharField(
         max_length=20,
@@ -466,6 +478,17 @@ class InvoiceInLine(models.Model):
         blank=True,
         limit_choices_to={"parent__isnull": False},
         verbose_name="Kostenart 2 (Unterkostenart)",
+    )
+    expense_account = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="Aufwandskonto (Snapshot)",
+        help_text=(
+            "Bei der Freigabe aus der Kostenart aufgelöstes Aufwandskonto; wird "
+            "vom DATEV-Export verwendet und ändert sich nicht mit späterer "
+            "Stammdatenpflege."
+        ),
     )
 
     class Meta:

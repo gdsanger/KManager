@@ -402,6 +402,10 @@ def _incoming_bookings(invoice):
     Steuersätzen korrekt aufgeteilt. Ohne Positionen entsteht ein Buchungssatz
     aus den Kopfbeträgen.
 
+    Das bei der Freigabe festgeschriebene Aufwandskonto (``expense_account``)
+    hat Vorrang; ist es leer (Altbestand, fehlendes Konto bei Freigabe), wird
+    es wie bisher aus der Kostenart aufgelöst.
+
     Raises:
         AccountResolutionError: wenn ein Aufwandskonto fehlt.
         DatevExportError: wenn die Positionssummen nicht zur Kopfsumme passen.
@@ -424,7 +428,7 @@ def _incoming_bookings(invoice):
         if gross is None or gross == ZERO:
             return []
         cost_sub, cost_main = _invoice_cost_types(invoice)
-        account = require_account(
+        account = (invoice.expense_account or '').strip() or require_account(
             EXPENSE, cost_type_sub=cost_sub, cost_type_main=cost_main, context=context,
         )
         return [Booking(
@@ -441,7 +445,7 @@ def _incoming_bookings(invoice):
     grouped = {}
     for line in lines:
         cost_sub, cost_main = _invoice_cost_types(invoice, line)
-        account = require_account(
+        account = (line.expense_account or '').strip() or require_account(
             EXPENSE, cost_type_sub=cost_sub, cost_type_main=cost_main, context=context,
         )
         rate = line.tax_rate if line.tax_rate is not None else ZERO
