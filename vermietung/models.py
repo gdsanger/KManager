@@ -1264,26 +1264,27 @@ class Uebergabeprotokoll(models.Model):
                 is_in_vertrag = (vertrag_legacy_mietobjekt_id == self.mietobjekt_id)
             
             if not is_in_vertrag:
-                # Get available mietobjekte names for better error message
-                vertrag_mietobjekte = []
+                # Get available mietobjekte names for better error message.
+                # Dedupliziert über die Mietobjekt-ID (Reihenfolge bleibt erhalten),
+                # da Vertrag.save() das Legacy-Feld in VertragsObjekt spiegelt.
+                vertrag_mietobjekte = {}
                 
                 # Get from VertragsObjekt
-                vertrag_mietobjekte.extend(
-                    VertragsObjekt.objects.filter(
-                        vertrag_id=self.vertrag_id
-                    ).values_list('mietobjekt__name', flat=True)
-                )
+                for mid, name in VertragsObjekt.objects.filter(
+                    vertrag_id=self.vertrag_id
+                ).values_list('mietobjekt_id', 'mietobjekt__name'):
+                    vertrag_mietobjekte.setdefault(mid, name)
                 
                 # Get from legacy field
-                legacy_name = Vertrag.objects.filter(
+                legacy = Vertrag.objects.filter(
                     pk=self.vertrag_id,
                     mietobjekt__isnull=False
-                ).values_list('mietobjekt__name', flat=True).first()
-                if legacy_name:
-                    vertrag_mietobjekte.append(legacy_name)
+                ).values_list('mietobjekt_id', 'mietobjekt__name').first()
+                if legacy:
+                    vertrag_mietobjekte.setdefault(legacy[0], legacy[1])
                 
                 if vertrag_mietobjekte:
-                    mietobjekte_str = ', '.join(f'"{name}"' for name in vertrag_mietobjekte)
+                    mietobjekte_str = ', '.join(f'"{name}"' for name in vertrag_mietobjekte.values())
                     raise ValidationError({
                         'mietobjekt': f'Das Mietobjekt muss zum Vertrag gehören. '
                                      f'Verfügbare Objekte: {mietobjekte_str}.'
