@@ -254,7 +254,7 @@ class SidebarNavigationTest(TestCase):
         detail = self.client.get(
             reverse("lieferantenwesen:invoice_detail", args=[self.invoice.pk])
         )
-        self.assertIn(".invoice-pdf-frame", detail.content.decode())
+        self.assertIn("invoice-pdf-card", detail.content.decode())
 
         upload = self.client.get(reverse("lieferantenwesen:invoice_upload_pdf"))
         self.assertIn("getElementById('pdf-upload-form')", upload.content.decode())
