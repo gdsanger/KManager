@@ -1371,7 +1371,7 @@ def ajax_update_line(request, doc_key, pk, line_id):
                     try:
                         new_item = Item.objects.get(pk=item_id)
                     except Item.DoesNotExist:
-                        raise ValueError(f'Ungültiger Artikel: Kein Artikel mit ID {item_id} gefunden.')
+                        raise LineInputError(f'Ungültiger Artikel: Kein Artikel mit ID {item_id} gefunden.')
                     item_changed = line.item_id != new_item.pk
                     line.item = new_item
                 else:
@@ -1383,14 +1383,14 @@ def ajax_update_line(request, doc_key, pk, line_id):
                 try:
                     line.quantity = normalize_decimal_input(data['quantity'])
                 except (ValueError, TypeError):
-                    raise ValueError('Ungültige Menge.')
+                    raise LineInputError('Ungültige Menge.')
                 touched_fields.add('quantity')
             if 'unit_price_net' in data:
                 recognized_keys.add('unit_price_net')
                 try:
                     line.unit_price_net = normalize_decimal_input(data['unit_price_net'])
                 except (ValueError, TypeError):
-                    raise ValueError('Ungültiger Netto-Stückpreis.')
+                    raise LineInputError('Ungültiger Netto-Stückpreis.')
                 touched_fields.add('unit_price_net')
             if 'short_text_1' in data:
                 recognized_keys.add('short_text_1')
@@ -1420,7 +1420,7 @@ def ajax_update_line(request, doc_key, pk, line_id):
                     try:
                         line.tax_rate = TaxRate.objects.get(pk=tax_rate_id)
                     except TaxRate.DoesNotExist:
-                        raise ValueError(f'Ungültiger Steuersatz: Kein Steuersatz mit ID {tax_rate_id} gefunden.')
+                        raise LineInputError(f'Ungültiger Steuersatz: Kein Steuersatz mit ID {tax_rate_id} gefunden.')
                     touched_fields.add('tax_rate')
             if 'is_selected' in data:
                 recognized_keys.add('is_selected')
@@ -1455,7 +1455,7 @@ def ajax_update_line(request, doc_key, pk, line_id):
                 touched_fields.add('kostenart2')
 
             if not recognized_keys:
-                raise ValueError('Keine bekannten Felder in der Anfrage gefunden.')
+                raise LineInputError('Keine bekannten Felder in der Anfrage gefunden.')
 
             if item_changed and new_item:
                 if not provided_short_text_1:
