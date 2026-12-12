@@ -361,7 +361,7 @@ class ZaehlerViewTest(TestCase):
             username='testuser',
             password='testpass123'
         )
-        self.user.vermietung_access = True
+        self.user.is_staff = True
         self.user.save()
         self.client.login(username='testuser', password='testpass123')
         
