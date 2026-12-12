@@ -13,6 +13,7 @@ from django_tables2 import RequestConfig
 import json
 import logging
 import uuid
+from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 from django.utils.html import strip_tags
 from django.utils.http import url_has_allowed_host_and_scheme

@@ -29,7 +29,6 @@ auftragsverwaltung.test_timeentry.TimeEntryListSummaryTestCase.test_totals_respe
 auftragsverwaltung.test_timeentry.TimeEntryListSummaryTestCase.test_totals_zero_when_no_results
 
 # HTTP 500 im AJAX-Endpunkt "nächstes Ausführungsdatum"
-auftragsverwaltung.test_contract_views.ContractAjaxEndpointTestCase.test_ajax_calculate_next_run_date
 
 # Nummernkreis: Testerwartung passt nicht zu vorbefüllten Daten (2 != 0)
 auftragsverwaltung.test_number_range.NumberRangeServiceTestCase.test_get_next_number_auto_creates_number_range
