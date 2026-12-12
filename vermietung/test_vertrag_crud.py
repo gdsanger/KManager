@@ -9,7 +9,7 @@ from django.utils import timezone
 from datetime import date, timedelta
 from decimal import Decimal
 from core.models import Adresse
-from vermietung.models import MietObjekt, Vertrag
+from vermietung.models import MietObjekt, Vertrag, VertragsObjekt
 from vermietung.forms import VertragForm, VertragEndForm
 
 
@@ -276,27 +276,71 @@ class VertragCRUDTestCase(TestCase):
         self.assertIsNotNone(new_vertrag.vertragsnummer)
         self.assertTrue(new_vertrag.vertragsnummer.startswith('V-'))
     
-    def test_vertrag_create_validates_overlapping_contracts(self):
-        """Test that creating overlapping contracts is prevented."""
-        self.client.login(username='testuser', password='testpass123')
-        
-        # Try to create a contract that overlaps with vertrag1
-        data = {
-            'mietobjekt': self.mietobjekt1.pk,  # Same as vertrag1
+    def _create_post_data(self, mietobjekt, status='active'):
+        """POST data for vertrag_create incl. VertragsObjekt formset."""
+        return {
             'mieter': self.kunde2.pk,
-            'start': '2024-06-01',  # Overlaps with vertrag1
-            'ende': '2024-12-31',
+            'start': date.today().isoformat(),
             'miete': '500.00',
             'kaution': '1500.00',
-            'status': 'active'
+            'status': status,
+            'umsatzsteuer_satz': '19',
+            'auto_total': 'on',
+            'vertragsobjekte-TOTAL_FORMS': '1',
+            'vertragsobjekte-INITIAL_FORMS': '0',
+            'vertragsobjekte-MIN_NUM_FORMS': '0',
+            'vertragsobjekte-MAX_NUM_FORMS': '1000',
+            'vertragsobjekte-0-mietobjekt': mietobjekt.pk,
+            'vertragsobjekte-0-anzahl': '1',
+            'vertragsobjekte-0-preis': '500.00',
+            'vertragsobjekte-0-status': 'AKTIV',
         }
-        
-        response = self.client.post(reverse('vermietung:vertrag_create'), data)
-        
-        # Should show form with errors
+
+    def test_vertrag_create_validates_overlapping_contracts(self):
+        """Creating an active contract for a fully booked Mietobjekt is rejected."""
+        self.client.login(username='testuser', password='testpass123')
+        today = date.today()
+        self.mietobjekt1.verfuegbare_einheiten = 1
+        self.mietobjekt1.save()
+        belegt = Vertrag.objects.create(
+            mieter=self.kunde1,
+            start=today - timedelta(days=30),
+            miete=Decimal('500.00'),
+            kaution=Decimal('1500.00'),
+            status='active',
+        )
+        VertragsObjekt.objects.create(
+            vertrag=belegt, mietobjekt=self.mietobjekt1, anzahl=1, preis=Decimal('500.00')
+        )
+        count = Vertrag.objects.count()
+
+        response = self.client.post(
+            reverse('vermietung:vertrag_create'),
+            self._create_post_data(self.mietobjekt1),
+        )
+
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'überschneidet')
-    
+        self.assertContains(response, 'Nicht genügend Einheiten verfügbar')
+        self.assertEqual(Vertrag.objects.count(), count)
+
+    def test_vertrag_create_with_free_mietobjekt(self):
+        """Creating an active contract for a free Mietobjekt succeeds."""
+        self.client.login(username='testuser', password='testpass123')
+        self.mietobjekt2.verfuegbare_einheiten = 1
+        self.mietobjekt2.save()
+        count = Vertrag.objects.count()
+
+        response = self.client.post(
+            reverse('vermietung:vertrag_create'),
+            self._create_post_data(self.mietobjekt2),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Vertrag.objects.count(), count + 1)
+        self.assertTrue(
+            VertragsObjekt.objects.filter(mietobjekt=self.mietobjekt2).exists()
+        )
+
     # Edit View Tests
     
     def test_vertrag_edit_get(self):

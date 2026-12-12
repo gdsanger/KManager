@@ -1059,7 +1059,9 @@ class VertragsObjekt(models.Model):
             })
         
         # Only validate availability if this is for an active contract
-        if not self.vertrag_id or self.vertrag.status != 'active':
+        # (the contract may be assigned but not yet saved, e.g. on creation)
+        vertrag = self.vertrag if self.vertrag_id else self._state.fields_cache.get('vertrag')
+        if vertrag is None or vertrag.status != 'active':
             return
         
         # Check if there are enough available units for this mietobjekt
@@ -1076,15 +1078,16 @@ class VertragsObjekt(models.Model):
             return
         
         # Count units already in other active contracts
-        active_units = VertragsObjekt.objects.filter(
+        other_objekte = VertragsObjekt.objects.filter(
             mietobjekt=self.mietobjekt,
             vertrag__status='active',
             vertrag__start__lte=today
         ).filter(
             Q(vertrag__ende__isnull=True) | Q(vertrag__ende__gt=today)
-        ).exclude(
-            pk=self.pk if self.pk else None
-        ).aggregate(
+        )
+        if self.pk:
+            other_objekte = other_objekte.exclude(pk=self.pk)
+        active_units = other_objekte.aggregate(
             total=models.Sum('anzahl')
         )['total'] or 0
         
