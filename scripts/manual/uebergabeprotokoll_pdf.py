@@ -5,6 +5,8 @@ This script creates test data and generates a sample PDF to verify the implement
 """
 import os
 import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import django
 
 # Setup Django

@@ -186,8 +186,9 @@ python manage.py collectstatic
       --testrunner=kmanager.ci_test_runner.KnownFailuresRunner --parallel auto
   ```
 
-  Die Apps explizit angeben: `vermietung/` hat keine `__init__.py` und wird ohne
-  Label nicht gefunden; Root-Skripte wie `test_local.py` sind keine Unit-Tests.
+  Die Apps werden in der CI explizit angegeben. `python manage.py test` ohne Label
+  findet dank `vermietung/__init__.py` ebenfalls alle Apps (Test-IDs `vermietung.test_…`).
+  Manuelle Skripte (keine Unit-Tests) liegen in `scripts/manual/`, nicht im Root.
 - **Bekannte Fehlschläge** stehen in `.github/ci-known-failures.txt` und werden
   in der CI übersprungen. Wer einen davon repariert, **löscht die Zeile**. Neue
   Einträge nur in begründeten Ausnahmefällen.

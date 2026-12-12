@@ -41,7 +41,7 @@ Each log entry includes:
 
 Example:
 ```
-ERROR 2025-12-25 11:11:44,611 test_logging_manual 3608 140444731785344 This is an ERROR message
+ERROR 2025-12-25 11:11:44,611 logging_manual 3608 140444731785344 This is an ERROR message
 ```
 
 ## Sentry Integration
@@ -129,7 +129,7 @@ python manage.py test vermietung.test_logging
 Run the manual test script to verify logging configuration:
 
 ```bash
-python test_logging_manual.py
+python scripts/manual/logging_manual.py
 ```
 
 This will:

@@ -221,7 +221,7 @@ cookies.txt
 csrf.txt
 node_modules/
 package-lock.json
-test_invoice_manual.py
+scripts/manual/invoice_manual.py
 
 # Claude Code / KI-Agenten (lokale, nicht geteilte Konfiguration)
 .claude/settings.local.json

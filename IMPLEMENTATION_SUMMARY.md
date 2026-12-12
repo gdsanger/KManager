@@ -55,7 +55,7 @@ Enhanced `SalesDocumentInvoiceContextBuilder` to expose all company fields:
 3. `core/migrations/0025_add_handelsregister_to_mandant.py` - Database migration
 4. `auftragsverwaltung/printing/context.py` - Enhanced context builder
 5. `auftragsverwaltung/templates/printing/orders/invoice.html` - New footer design
-6. `test_invoice_manual.py` - Updated test data
+6. `scripts/manual/invoice_manual.py` - Updated test data
 
 ## How to Use
 
