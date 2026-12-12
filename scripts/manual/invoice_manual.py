@@ -12,7 +12,7 @@ from decimal import Decimal
 from datetime import date, timedelta
 
 # Add project to path
-project_root = Path(__file__).parent
+project_root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(project_root))
 
 # Setup Django

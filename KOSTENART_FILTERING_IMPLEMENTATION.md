@@ -72,7 +72,7 @@ Successfully implemented the requirement to enforce Hauptkostenarten (main cost 
 - ✓ Includes label and help text
 - ✓ Disabled attribute set correctly
 
-#### 3. Manual Tests (`test_kostenart_manual.py`)
+#### 3. Manual Tests (`scripts/manual/kostenart_manual.py`)
 7 integration tests validating:
 - ✓ Form filtering behavior
 - ✓ Create mode functionality
@@ -140,7 +140,7 @@ All acceptance criteria from the original issue have been met:
 1. `templates/core/partials/cost_type_2_select.html` - Reusable partial
 2. `core/test_item_form_kostenart.py` - Form validation tests
 3. `core/test_cost_type_2_htmx.py` - HTMX endpoint tests
-4. `test_kostenart_manual.py` - Manual integration tests
+4. `scripts/manual/kostenart_manual.py` - Manual integration tests
 
 ## Technical Details
 

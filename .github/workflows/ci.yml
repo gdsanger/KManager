@@ -70,9 +70,8 @@ jobs:
         run: pip install -r requirements.txt tblib
 
       - name: Tests ausführen
-        # Apps explizit angeben: Root-Skripte wie test_local.py sind keine
-        # Unit-Tests, und vermietung/ (ohne __init__.py) würde sonst nicht
-        # gefunden. Bekannte Fehlschläge: .github/ci-known-failures.txt
+        # Apps explizit angeben (identisch zum lokalen Lauf, siehe CLAUDE.md).
+        # Bekannte Fehlschläge: .github/ci-known-failures.txt
         run: >
           python manage.py test
           core vermietung auftragsverwaltung finanzen lieferantenwesen

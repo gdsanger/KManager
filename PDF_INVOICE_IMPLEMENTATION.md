@@ -141,7 +141,7 @@ def document_pdf(request, pk):
 
 ### 5. Manual Validation
 
-Created test script `test_invoice_manual.py` to generate sample PDFs:
+Created test script `scripts/manual/invoice_manual.py` to generate sample PDFs:
 
 **Results:**
 - Simple invoice: 16KB, 1 page, valid PDF 1.7 ✅
@@ -162,7 +162,7 @@ Created test script `test_invoice_manual.py` to generate sample PDFs:
 2. `auftragsverwaltung/printing/context.py` - Context builder implementation
 3. `auftragsverwaltung/templates/printing/orders/invoice.html` - Invoice template
 4. `auftragsverwaltung/test_invoice_pdf.py` - Comprehensive tests
-5. `test_invoice_manual.py` - Manual validation script (gitignored)
+5. `scripts/manual/invoice_manual.py` - Manual validation script (gitignored)
 
 ### Modified Files
 1. `auftragsverwaltung/views.py` - Added `document_pdf` view
