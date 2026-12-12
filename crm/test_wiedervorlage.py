@@ -281,3 +281,30 @@ class WiedervorlageVermietungTest(WiedervorlageTestBase):
             r = self.client.get(reverse(name))
             self.assertEqual(r.status_code, 200, name)
             self.assertNotContains(r, 'CRM-WV-Titel', msg_prefix=name)
+
+
+class WiedervorlageMandantTest(WiedervorlageTestBase):
+    def test_im_crm_angelegt_erhaelt_lead_mandant(self):
+        self.client.force_login(self.a)
+        self.client.post(reverse('crm:wiedervorlage_create', args=[self.lead_a.pk]), self._post())
+        self.assertEqual(Aktivitaet.objects.get(titel='Anrufen').mandant, self.lead_a.mandant)
+
+    def test_abweichender_mandant_wird_korrigiert(self):
+        wv = self._wv(mandant=self.m2)
+        self.assertEqual(wv.mandant_id, self.m1.pk)
+        wv.mandant = self.m2
+        wv.save()
+        wv.refresh_from_db()
+        self.assertEqual(wv.mandant_id, self.m1.pk)
+
+    def test_ohne_lead_unveraendert(self):
+        akt = Aktivitaet.objects.create(titel='N', ersteller=self.a, mandant=self.m2)
+        self.assertEqual(akt.mandant_id, self.m2.pk)
+
+    def test_mandantenwechsel_am_lead_zieht_wiedervorlagen_mit(self):
+        wv1, wv2 = self._wv(), self._wv()
+        self.lead_a.mandant = self.m2
+        self.lead_a.save()
+        for wv in (wv1, wv2):
+            wv.refresh_from_db()
+            self.assertEqual(wv.mandant_id, self.m2.pk)

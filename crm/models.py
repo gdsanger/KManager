@@ -210,10 +210,11 @@ class Lead(models.Model):
 
     def save(self, *args, **kwargs):
         alter_status = None
+        alter_mandant_id = None
         if self.pk:
-            alter_status = (
-                Lead.objects.filter(pk=self.pk).values_list('status', flat=True).first()
-            )
+            alt = Lead.objects.filter(pk=self.pk).values_list('status', 'mandant_id').first()
+            if alt:
+                alter_status, alter_mandant_id = alt
         if self.status == 'GEWONNEN':
             self.wahrscheinlichkeit = 100
         elif self.status == 'VERLOREN':
@@ -227,6 +228,9 @@ class Lead(models.Model):
         else:
             self.abgeschlossen_am = None
         super().save(*args, **kwargs)
+        if alter_mandant_id is not None and alter_mandant_id != self.mandant_id:
+            # update(): bewusst ohne save()/Signale (keine Mails)
+            self.wiedervorlagen.update(mandant_id=self.mandant_id)
 
 
 KONTAKT_ARTEN = [
