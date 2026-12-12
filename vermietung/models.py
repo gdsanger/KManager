@@ -13,6 +13,7 @@ import os
 import magic
 from pathlib import Path
 from PIL import Image
+from werkzeug.utils import secure_filename
 import uuid
 import logging
 from dateutil.relativedelta import relativedelta
@@ -1701,7 +1702,8 @@ class Dokument(models.Model):
         Returns:
             Relative path string
         """
-        return f"{entity_type}/{entity_id}/{filename}"
+        safe_name = secure_filename(str(filename)) or 'datei'
+        return f"{entity_type}/{entity_id}/{safe_name}"
     
     @staticmethod
     def save_uploaded_file(uploaded_file, entity_type, entity_id):
@@ -1733,7 +1735,13 @@ class Dokument(models.Model):
         )
         
         # Create absolute path
-        absolute_path = Path(settings.VERMIETUNG_DOCUMENTS_ROOT) / storage_path
+        # Defense in depth: Zielpfad muss unter dem Root liegen
+        # (realpath + startswith, damit CodeQL die Prüfung als Sanitizer erkennt)
+        root = os.path.realpath(settings.VERMIETUNG_DOCUMENTS_ROOT)
+        ziel = os.path.realpath(os.path.join(root, storage_path))
+        if not ziel.startswith(root + os.sep):
+            raise ValidationError('Ungültiger Dateipfad.')
+        absolute_path = Path(ziel)
         
         # Create directory if it doesn't exist
         try:
@@ -1938,7 +1946,7 @@ class MietObjektBild(models.Model):
         """
         # Generate unique filename to prevent collisions
         unique_id = uuid.uuid4().hex[:8]
-        safe_filename = f"{unique_id}_{filename}"
+        safe_filename = f"{unique_id}_{secure_filename(str(filename)) or 'bild'}"
         
         original_path = f"mietobjekt/{mietobjekt_id}/images/{safe_filename}"
         thumbnail_path = f"mietobjekt/{mietobjekt_id}/images/thumb_{safe_filename}"
@@ -2005,8 +2013,17 @@ class MietObjektBild(models.Model):
         )
         
         # Create absolute paths
-        absolute_path = Path(settings.VERMIETUNG_DOCUMENTS_ROOT) / storage_path
-        absolute_thumbnail_path = Path(settings.VERMIETUNG_DOCUMENTS_ROOT) / thumbnail_path
+        # Defense in depth: beide Zielpfade müssen unter dem Root liegen
+        # (realpath + startswith, damit CodeQL die Prüfung als Sanitizer erkennt)
+        root = os.path.realpath(settings.VERMIETUNG_DOCUMENTS_ROOT)
+        ziel = os.path.realpath(os.path.join(root, storage_path))
+        ziel_thumbnail = os.path.realpath(os.path.join(root, thumbnail_path))
+        if not ziel.startswith(root + os.sep):
+            raise ValidationError('Ungültiger Dateipfad.')
+        if not ziel_thumbnail.startswith(root + os.sep):
+            raise ValidationError('Ungültiger Dateipfad.')
+        absolute_path = Path(ziel)
+        absolute_thumbnail_path = Path(ziel_thumbnail)
         
         # Create directory if it doesn't exist
         try:

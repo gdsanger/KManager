@@ -196,6 +196,40 @@ class DokumentModelTest(TestCase):
         path = Dokument.generate_storage_path('mietobjekt', 456, 'image.jpg')
         self.assertEqual(path, 'mietobjekt/456/image.jpg')
     
+    def test_generate_storage_path_sanitizes_filename(self):
+        """Path traversal and absolute names are neutralized."""
+        for name in ('../../etc/passwd', '/etc/passwd', '..', ''):
+            path = Dokument.generate_storage_path('vertrag', 1, name)
+            self.assertTrue(path.startswith('vertrag/1/'), path)
+            self.assertNotIn('..', path.split('/'))
+            self.assertEqual(len(path.split('/')), 3, path)
+        self.assertEqual(Dokument.generate_storage_path('vertrag', 1, '..'), 'vertrag/1/datei')
+
+    def test_save_uploaded_file_rejects_path_outside_root(self):
+        """Targets outside the documents root are rejected without writing."""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            root.mkdir()
+            with self.settings(VERMIETUNG_DOCUMENTS_ROOT=str(root)):
+                with mock.patch.object(Dokument, 'generate_storage_path',
+                                       return_value='../outside/evil.pdf'):
+                    upload = SimpleUploadedFile('a.pdf', b'%PDF-1.4\n%test\n',
+                                                content_type='application/pdf')
+                    with self.assertRaises(ValidationError) as ctx:
+                        Dokument.save_uploaded_file(upload, 'vertrag', 1)
+            self.assertIn('Ungültiger Dateipfad.', ctx.exception.messages)
+            self.assertFalse((Path(tmp) / 'outside').exists())
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_mietobjektbild_generate_storage_paths_sanitizes(self):
+        from vermietung.models import MietObjektBild
+        orig, thumb = MietObjektBild.generate_storage_paths(1, '../x.jpg')
+        for p in (orig, thumb):
+            self.assertTrue(p.startswith('mietobjekt/1/images/'), p)
+            self.assertNotIn('..', p.split('/'))
+            self.assertEqual(len(p.split('/')), 4, p)
+
     def test_get_entity_display(self):
         """Test entity display string."""
         dokument = Dokument.objects.create(
