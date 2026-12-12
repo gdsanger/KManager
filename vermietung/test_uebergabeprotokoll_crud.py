@@ -342,5 +342,5 @@ class UebergabeprotokollCRUDTestCase(TestCase):
         self.assertFormError(
             response.context['form'],
             'mietobjekt',
-            'Das Mietobjekt muss zum Vertrag passen. Der Vertrag ist für "Büro 1".'
+            'Das Mietobjekt muss zum Vertrag gehören. Verfügbare Objekte: "Büro 1".'
         )
