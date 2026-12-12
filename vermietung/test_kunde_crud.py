@@ -436,7 +436,7 @@ class AdresseKundeFormTestCase(TestCase):
             'vat_id': 'DE123456789',
             'is_eu': True,
             'is_business': True,
-            'debitor_number': 'DEB-2024-001'
+            'debitor_number': '12345'
         }
         form = AdresseKundeForm(data=form_data)
         
@@ -447,7 +447,7 @@ class AdresseKundeFormTestCase(TestCase):
         self.assertEqual(kunde.vat_id, 'DE123456789')
         self.assertTrue(kunde.is_eu)
         self.assertTrue(kunde.is_business)
-        self.assertEqual(kunde.debitor_number, 'DEB-2024-001')
+        self.assertEqual(kunde.debitor_number, '12345')
     
     def test_form_tax_fields_optional(self):
         """Test that tax and accounting fields are optional."""
