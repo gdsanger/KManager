@@ -2,6 +2,8 @@
 Tests for SalesDocument create view to ensure NoReverseMatch error is fixed.
 """
 
+from decimal import Decimal
+
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.contrib.auth.models import User
@@ -35,7 +37,7 @@ class SalesDocumentCreateTestCase(TestCase):
         # Create tax rate (required for document creation)
         self.tax_rate = TaxRate.objects.create(
             code='19%',
-            rate=19.0,
+            rate=Decimal('0.19'),
             is_active=True
         )
         

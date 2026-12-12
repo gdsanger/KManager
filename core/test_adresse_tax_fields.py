@@ -2,6 +2,7 @@
 Tests for Adresse model tax and accounting fields.
 """
 
+from django.conf import settings
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from core.models import Adresse
@@ -136,6 +137,18 @@ class AdresseTaxFieldsTestCase(TestCase):
     def test_debitor_number_optional(self):
         """Test that debitor_number is optional."""
         adresse = Adresse.objects.create(
+            adressen_type='Adresse',
+            name='Test Adresse',
+            strasse='Teststrasse 1',
+            plz='12345',
+            ort='Teststadt',
+            land='Deutschland',
+            debitor_number=None
+        )
+        self.assertIsNone(adresse.debitor_number)
+
+        # Kunden erhalten bei Neuanlage automatisch ein Personenkonto
+        kunde = Adresse.objects.create(
             adressen_type='KUNDE',
             name='Test Kunde',
             strasse='Teststrasse 1',
@@ -144,7 +157,11 @@ class AdresseTaxFieldsTestCase(TestCase):
             land='Deutschland',
             debitor_number=None
         )
-        self.assertIsNone(adresse.debitor_number)
+        self.assertIsNotNone(kunde.debitor_number)
+        self.assertTrue(str(kunde.debitor_number).isdigit())
+        low, high = settings.DEBITOR_ACCOUNT_RANGE
+        self.assertGreaterEqual(int(kunde.debitor_number), low)
+        self.assertLessEqual(int(kunde.debitor_number), high)
     
     def test_all_tax_fields_together(self):
         """Test creating address with all tax and accounting fields."""

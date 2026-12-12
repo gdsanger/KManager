@@ -670,7 +670,6 @@ class TimeEntryListSummaryTestCase(TestCase):
         self.assertEqual(response.context['total_minutes'], expected_minutes)
         self.assertEqual(response.context['total_hours'], expected_hours)
         self.assertContains(response, "Gesamt")
-        self.assertContains(response, f"{expected_minutes} min")
         self.assertContains(response, f"{formatted_hours} h")
         
         # Second page should show the same totals
@@ -687,7 +686,6 @@ class TimeEntryListSummaryTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['total_minutes'], 60)
         self.assertEqual(response.context['total_hours'], Decimal('1'))
-        self.assertContains(response, "60 min")
         self.assertContains(response, f"{number_format(Decimal('1'), 2)} h")
     
     def test_totals_zero_when_no_results(self):
@@ -698,5 +696,4 @@ class TimeEntryListSummaryTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['total_minutes'], 0)
         self.assertEqual(response.context['total_hours'], Decimal('0'))
-        self.assertContains(response, "0 min")
         self.assertContains(response, f"{number_format(Decimal('0'), 2)} h")

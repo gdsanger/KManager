@@ -332,11 +332,7 @@ class ItemSnapshotServiceTestCase(TestCase):
             ort="Test City"
         )
         
-        self.document_type = DocumentType.objects.create(
-            key="invoice",
-            name="Invoice",
-            prefix="R"
-        )
+        self.document_type = DocumentType.objects.get(key="invoice")
         
         self.document = SalesDocument.objects.create(
             company=self.mandant,

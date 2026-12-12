@@ -8,38 +8,9 @@
 # Leerzeilen und Zeilen mit `#` werden ignoriert.
 # Stand: 2026-12-10 (Django 5.2, Python 3.12, test_settings)
 
-# decimal.InvalidOperation beim Rendern der Beleg-Neuanlage
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_add_position_button_disabled_in_create_mode
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_copy_ui_not_rendered_in_create_mode
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_document_create_context_has_document_none
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_document_create_context_has_empty_lines
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_document_create_context_has_is_create_flag
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_document_create_for_different_types
-auftragsverwaltung.test_document_create.SalesDocumentCreateTestCase.test_document_create_view_renders_without_error
-
 # Fehlermeldung "Invalid input." statt feldbezogener Meldung
 
-# Summenanzeige der Zeiterfassungsliste ("x min" nicht gefunden)
-auftragsverwaltung.test_timeentry.TimeEntryListSummaryTestCase.test_totals_include_all_filtered_entries_across_pages
-auftragsverwaltung.test_timeentry.TimeEntryListSummaryTestCase.test_totals_respect_filters
-auftragsverwaltung.test_timeentry.TimeEntryListSummaryTestCase.test_totals_zero_when_no_results
-
 # HTTP 500 im AJAX-Endpunkt "nächstes Ausführungsdatum"
-
-# Nummernkreis: Testerwartung passt nicht zu vorbefüllten Daten (2 != 0)
-auftragsverwaltung.test_number_range.NumberRangeServiceTestCase.test_get_next_number_auto_creates_number_range
-
-# Debitorennummer wird automatisch vergeben, Test erwartet None
-core.test_adresse_tax_fields.AdresseTaxFieldsTestCase.test_debitor_number_optional
-
-# IntegrityError: DocumentType-Key existiert bereits (Daten-Migration)
-core.test_item.ItemSnapshotServiceTestCase.test_apply_item_snapshot
-core.test_item.ItemSnapshotServiceTestCase.test_apply_snapshot_with_none_item
-core.test_item.ItemSnapshotServiceTestCase.test_item_change_does_not_affect_existing_lines
-core.test_item.ItemSnapshotServiceTestCase.test_snapshot_service_does_not_save
-
-# CSS-Block der Eingangsrechnungs-Detailansicht fehlt
-lieferantenwesen.tests.SidebarNavigationTest.test_extra_css_and_extra_js_blocks_are_included
 
 # --- vermietung/ ---
 vermietung.test_kunde_crud.AdresseKundeFormTestCase.test_form_with_tax_fields

@@ -125,15 +125,19 @@ class NumberRangeServiceTestCase(TestCase):
     
     def test_get_next_number_auto_creates_number_range(self):
         """Test that get_next_number auto-creates a NumberRange if it doesn't exist"""
-        # Verify no NumberRange exists
-        self.assertEqual(NumberRange.objects.count(), 0)
+        # Verify no NumberRange exists for this company/document type
+        # (Datenmigrationen legen globale Nummernkreise ohne Belegart an)
+        qs = NumberRange.objects.filter(
+            company=self.company1, document_type=self.doc_type_invoice
+        )
+        self.assertEqual(qs.count(), 0)
         
         # Get first number
         number = get_next_number(self.company1, self.doc_type_invoice, date(2026, 1, 15))
         
         # Verify NumberRange was created
-        self.assertEqual(NumberRange.objects.count(), 1)
-        nr = NumberRange.objects.first()
+        self.assertEqual(qs.count(), 1)
+        nr = qs.get()
         self.assertEqual(nr.company, self.company1)
         self.assertEqual(nr.document_type, self.doc_type_invoice)
         self.assertEqual(nr.current_year, 26)
