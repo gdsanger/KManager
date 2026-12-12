@@ -1735,12 +1735,13 @@ class Dokument(models.Model):
         )
         
         # Create absolute path
-        root = Path(settings.VERMIETUNG_DOCUMENTS_ROOT)
-        absolute_path = root / storage_path
-        
         # Defense in depth: Zielpfad muss unter dem Root liegen
-        if not absolute_path.resolve().is_relative_to(root.resolve()):
+        # (realpath + startswith, damit CodeQL die Prüfung als Sanitizer erkennt)
+        root = os.path.realpath(settings.VERMIETUNG_DOCUMENTS_ROOT)
+        ziel = os.path.realpath(os.path.join(root, storage_path))
+        if not ziel.startswith(root + os.sep):
             raise ValidationError('Ungültiger Dateipfad.')
+        absolute_path = Path(ziel)
         
         # Create directory if it doesn't exist
         try:
@@ -2012,15 +2013,17 @@ class MietObjektBild(models.Model):
         )
         
         # Create absolute paths
-        root = Path(settings.VERMIETUNG_DOCUMENTS_ROOT)
-        absolute_path = root / storage_path
-        absolute_thumbnail_path = root / thumbnail_path
-        
         # Defense in depth: beide Zielpfade müssen unter dem Root liegen
-        resolved_root = root.resolve()
-        if not (absolute_path.resolve().is_relative_to(resolved_root)
-                and absolute_thumbnail_path.resolve().is_relative_to(resolved_root)):
+        # (realpath + startswith, damit CodeQL die Prüfung als Sanitizer erkennt)
+        root = os.path.realpath(settings.VERMIETUNG_DOCUMENTS_ROOT)
+        ziel = os.path.realpath(os.path.join(root, storage_path))
+        ziel_thumbnail = os.path.realpath(os.path.join(root, thumbnail_path))
+        if not ziel.startswith(root + os.sep):
             raise ValidationError('Ungültiger Dateipfad.')
+        if not ziel_thumbnail.startswith(root + os.sep):
+            raise ValidationError('Ungültiger Dateipfad.')
+        absolute_path = Path(ziel)
+        absolute_thumbnail_path = Path(ziel_thumbnail)
         
         # Create directory if it doesn't exist
         try:
